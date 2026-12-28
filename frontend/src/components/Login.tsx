@@ -1,7 +1,10 @@
 
 import cart from "../assets/cart.png";
+import { useNavigate } from "react-router-dom";
 
 const Login = () => {
+  const navigate = useNavigate();
+
   return (
     <div>
       <div className="flex justify-between items-center bg-gray-100 p-4 pb-4 mb-22">
@@ -16,14 +19,24 @@ const Login = () => {
         <div className="text-lg font-bold">How it works</div>
 
         <div className="text-lg font-bold">
-          <img src={cart} className="w-6 h-6 inline-block mr-2" />
+          <img
+            src={cart}
+            alt="Shopping cart"
+            className="w-6 h-6 inline-block mr-2"
+          />
         </div>
 
-        <button className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">
+        <button
+          onClick={() => navigate("/login")}
+          className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+        >
           Login
         </button>
 
-        <button className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50">
+        <button
+          onClick={() => navigate("/register")}
+          className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50"
+        >
           Sign Up
         </button>
       </div>
@@ -67,11 +80,19 @@ const Login = () => {
           </p>
 
           <div className="flex justify-center space-x-4 mt-4 mb-4">
-            <button className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">
+            <button
+              onClick={() => navigate("/explore")}
+              className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+            >
               Continue as Supporter
             </button>
 
-            <button className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50">
+            <button
+              onClick={() =>
+                alert("Creator login is not implemented yet.")
+              }
+              className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50"
+            >
               Continue as Creator
             </button>
           </div>
@@ -87,4 +108,3 @@ const Login = () => {
 };
 
 export default Login;
-

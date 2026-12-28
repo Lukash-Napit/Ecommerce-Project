@@ -2,6 +2,11 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { allCreators } from "../data/creatorDemo";
 import { CreatorButton } from "../components/creator/CreatorButton";
+import {
+  getMemberships,
+  saveMembership,
+} from "../data/membershipStorage";
+import { savePayment } from "../data/paymentStorage";
 
 export default function MembershipPage() {
   const { username } = useParams();
@@ -14,6 +19,46 @@ export default function MembershipPage() {
   if (!creator) {
     return <h1>Creator not found!</h1>;
   }
+
+  const alreadyMember = getMemberships().some(
+    (membership) =>
+      membership.username === creator.username &&
+      membership.status === "Active"
+  );
+
+  const handleConfirm = () => {
+    if (alreadyMember) {
+      alert("You are already a member of this creator!");
+      navigate("/my-memberships");
+      return;
+    }
+
+    const currentDate = new Date().toISOString();
+
+    // Save membership
+    saveMembership({
+      username: creator.username,
+      creatorName: creator.name,
+      creatorAvatar: creator.avatar ?? "",
+      membershipTitle: creator.membershipTitle ?? "Basic Membership",
+      membershipPrice: creator.membershipPrice,
+      joinedAt: currentDate,
+      status: "Active",
+    });
+
+    // Save payment
+    savePayment({
+      id: crypto.randomUUID(),
+      creatorUsername: creator.username,
+      creatorName: creator.name,
+      amount: creator.membershipPrice,
+      paymentDate: currentDate,
+      status: "Successful",
+    });
+
+    alert("Membership confirmed!");
+    navigate("/my-memberships");
+  };
 
   return (
     <main className="min-h-screen bg-stone-50 dark:bg-stone-950 px-4 py-12">
@@ -47,17 +92,26 @@ export default function MembershipPage() {
 
         <ul className="mt-3 space-y-2">
           {creator.membershipBenefits?.map((benefit) => (
-            <li key={benefit} className="text-sm text-stone-600 dark:text-stone-300">
+            <li
+              key={benefit}
+              className="text-sm text-stone-600 dark:text-stone-300"
+            >
               ✓ {benefit}
             </li>
           ))}
         </ul>
 
+        {alreadyMember && (
+          <p className="mt-5 rounded-lg bg-green-100 p-3 text-sm text-green-700">
+            You already have an active membership with this creator.
+          </p>
+        )}
+
         <CreatorButton
           className="mt-8 w-full"
-          onClick={() => alert("Membership confirmed!")}
+          onClick={handleConfirm}
         >
-          Confirm Membership
+          {alreadyMember ? "Already a Member" : "Confirm Membership"}
         </CreatorButton>
 
         <button

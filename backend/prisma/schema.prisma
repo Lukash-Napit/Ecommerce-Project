@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPPORTER
+  CREATOR
+  ADMIN
+}
+
+enum UserStatus {
+  Active
+  Suspended
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  username     String     @unique
+  passwordHash String
+  role         Role       @default(SUPPORTER)
+  status       UserStatus @default(Active)
+  createdAt    DateTime   @default(now())
+
+  creatorProfile CreatorProfile?
+  subscriptions  Subscription[]
+  payments       Payment[]
+}
+
+enum CreatorStatus {
+  Pending
+  Verified
+  Rejected
+}
+
+model CreatorProfile {
+  id          String        @id @default(cuid())
+  userId      String        @unique
+  displayName String
+  category    String
+  bio         String?
+  followers   Int           @default(0)
+  status      CreatorStatus @default(Pending)
+  createdAt   DateTime      @default(now())
+
+  user  User             @relation(fields: [userId], references: [id])
+  tiers MembershipTier[]
+  posts Post[]
+}
+
+model MembershipTier {
+  id        String   @id @default(cuid())
+  creatorId String
+  name      String
+  price     Float
+  benefits  String[]
+  isActive  Boolean  @default(true)
+
+  creator       CreatorProfile @relation(fields: [creatorId], references: [id])
+  subscriptions Subscription[]
+}
+
+enum PostAccess {
+  Everyone
+  Basic
+  Pro
+  Premium
+}
+
+enum PostModerationStatus {
+  Published
+  Flagged
+  Removed
+}
+
+model Post {
+  id          String               @id @default(cuid())
+  creatorId   String
+  title       String
+  content     String
+  access      PostAccess           @default(Everyone)
+  status      PostModerationStatus @default(Published)
+  reportCount Int                  @default(0)
+  createdAt   DateTime             @default(now())
+
+  creator CreatorProfile @relation(fields: [creatorId], references: [id])
+}
+
+enum SubscriptionStatus {
+  Active
+  Cancelled
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  userId    String
+  tierId    String
+  status    SubscriptionStatus @default(Active)
+  createdAt DateTime           @default(now())
+
+  user User           @relation(fields: [userId], references: [id])
+  tier MembershipTier @relation(fields: [tierId], references: [id])
+}
+
+enum PaymentStatus {
+  Successful
+  Pending
+  Failed
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  userId      String
+  creatorId   String
+  grossAmount Float
+  platformFee Float
+  netAmount   Float
+  status      PaymentStatus @default(Pending)
+  createdAt   DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+enum ReportTargetType {
+  Post
+  User
+  Creator
+}
+
+enum ReportStatus {
+  Open
+  Resolved
+  Dismissed
+}
+
+model Report {
+  id          String           @id @default(cuid())
+  targetType  ReportTargetType
+  targetId    String
+  targetLabel String
+  reason      String
+  reportedBy  String
+  status      ReportStatus     @default(Open)
+  createdAt   DateTime         @default(now())
+}
+
+enum NotificationAudience {
+  All
+  Supporters
+  Creators
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  title     String
+  message   String
+  audience  NotificationAudience
+  sentBy    String               @default("Platform Admin")
+  createdAt DateTime             @default(now())
+}
+
+model PlatformSettings {
+  id                 String  @id @default("global")
+  platformFeePercent Float   @default(5)
+  currency           String  @default("NPR")
+  payoutSchedule     String  @default("Weekly")
+  supportEmail       String  @default("support@craftfund.com")
+  maintenanceMode    Boolean @default(false)
+}

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "addNativeEnumValue.PostModerationStatus.Draft",
+    "label": "Add value \"Draft\" to enum type \"PostModerationStatus\"",
+    "summary": "Adds value \"Draft\" to enum type \"PostModerationStatus\". A newly added enum value cannot be used until the transaction that adds it commits, so a migration that both appends a value and uses it in the same step will fail at apply.",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PostModerationStatus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure enum type \"PostModerationStatus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_type\" AS \"t\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"t\".\"typtype\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PostModerationStatus",
+          "e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "enum type \"PostModerationStatus\""
+        }
+      },
+      {
+        "description": "ensure value \"Draft\" is absent from enum type \"PostModerationStatus\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PostModerationStatus",
+          "Draft"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "value \"Draft\" in enum type \"PostModerationStatus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add value \"Draft\" to enum type \"PostModerationStatus\"",
+        "sql": "ALTER TYPE \"public\".\"PostModerationStatus\" ADD VALUE 'Draft'"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify value \"Draft\" exists on enum type \"PostModerationStatus\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PostModerationStatus",
+          "Draft"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "value \"Draft\" in enum type \"PostModerationStatus\""
+        }
+      }
+    ]
+  }
+]

@@ -1,131 +1,129 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiFetch } from "../lib/api";
 
-import { useState } from "react";
-import CreatorCard from "../components/explore/CreatorCard";
+interface Category {
+  id: string;
+  name: string;
+}
 
-function ExplorePage() {
-  // Store search text
-  const [search, setSearch] = useState("");
+interface CreatorCard {
+  id: string;
+  name: string;
+  username: string;
+  category: string;
+  bio: string;
+  avatarUrl: string;
+  startingPrice: number;
+}
 
-  // Store selected category
+export default function ExplorePage() {
+  const [categories, setCategories] = useState<string[]>(["All"]);
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [search, setSearch] = useState("");
+  const [creators, setCreators] = useState<CreatorCard[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Demo creator information
-  const creators = [
-    {
-      id: 1,
-      name: "Alex Morgan",
-      username: "alexcreates",
-      bio: "Digital artist sharing tutorials and creative ideas.",
-      category: "Art",
-      membershipPrice: 299,
-      avatar:
-        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
-    },
-    {
-      id: 2,
-      name: "Sarah Johnson",
-      username: "sarahmusic",
-      bio: "Musician sharing original songs and music lessons.",
-      category: "Music",
-      membershipPrice: 399,
-      avatar:
-        "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=300",
-    },
-    {
-      id: 3,
-      name: "David Smith",
-      username: "davidsphotos",
-      bio: "Photographer sharing photography tips and experiences.",
-      category: "Photography",
-      membershipPrice: 249,
-      avatar:
-        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
-    },
-  ];
+  useEffect(() => {
+    apiFetch<Category[]>("/categories")
+      .then((data) => setCategories(["All", ...data.map((c) => c.name)]))
+      .catch(() => setCategories(["All"]));
+  }, []);
 
-  // Filter creators using search and category
- const filteredCreators = creators.filter((creator) => {
-  const searchText = search.toLowerCase();
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (selectedCategory !== "All") params.set("category", selectedCategory);
+    if (search.trim()) params.set("search", search.trim());
+
+    apiFetch<CreatorCard[]>(`/creators?${params.toString()}`)
+      .then(setCreators)
+      .catch(() => setCreators([]))
+      .finally(() => setLoading(false));
+  }, [selectedCategory, search]);
 
   return (
-    creator.name.toLowerCase().includes(searchText) ||
-    creator.username.toLowerCase().includes(searchText) ||
-    creator.category.toLowerCase().includes(searchText) ||
-    creator.bio.toLowerCase().includes(searchText)
-  );
-});
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-
-      {/* Page heading */}
-      <section className="text-center py-12">
-        <h1 className="text-4xl font-bold text-gray-800">
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <div className="text-center">
+        <h1 className="text-4xl font-bold text-slate-950">
           Discover Amazing Creators
         </h1>
-
-        <p className="text-gray-600 mt-3">
+        <p className="mt-2 text-slate-500">
           Find creators, explore their work and support their journey.
         </p>
-      </section>
+      </div>
 
-      {/* Search box */}
-      <div className="max-w-xl mx-auto px-6 mb-8">
+      <div className="mx-auto mt-8 max-w-xl">
         <input
-          type="text"
-          placeholder="Search creators by name or username..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-purple-500"
+          placeholder="Search creators by name or username..."
+          className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-purple-500"
         />
       </div>
 
-      {/* Category filters */}
-      <div className="flex flex-wrap justify-center gap-3 mb-10 px-4">
-        {["All", "Art", "Music", "Photography"].map((category) => (
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        {categories.map((cat) => (
           <button
-            key={category}
-            onClick={() => setSelectedCategory(category)}
-            className={`px-5 py-2 rounded-full font-medium transition ${
-              selectedCategory === category
+            key={cat}
+            onClick={() => setSelectedCategory(cat)}
+            className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+              selectedCategory === cat
                 ? "bg-purple-600 text-white"
-                : "bg-white text-gray-700 border border-gray-300 hover:bg-purple-50"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
-            {category}
+            {cat}
           </button>
         ))}
       </div>
 
-      {/* Creator cards */}
-      <div className="max-w-6xl mx-auto px-6">
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-
-          {filteredCreators.map((creator) => (
-            <CreatorCard
+      {loading ? (
+        <p className="mt-12 text-center text-sm text-slate-500">
+          Loading creators…
+        </p>
+      ) : creators.length === 0 ? (
+        <p className="mt-12 text-center text-sm text-slate-500">
+          No creators found.
+        </p>
+      ) : (
+        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {creators.map((creator) => (
+            <div
               key={creator.id}
-              name={creator.name}
-              username={creator.username}
-              bio={creator.bio}
-              category={creator.category}
-              membershipPrice={creator.membershipPrice}
-              avatar={creator.avatar}
-            />
+              className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+            >
+              <img
+                src={
+                  creator.avatarUrl ||
+                  `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name)}`
+                }
+                alt={creator.name}
+                className="h-16 w-16 rounded-full object-cover"
+              />
+              <h3 className="mt-4 text-lg font-bold text-slate-950">
+                {creator.name}
+              </h3>
+              <p className="text-sm text-slate-500">@{creator.username}</p>
+              <p className="mt-3 line-clamp-2 text-sm text-slate-600">
+                {creator.bio || "Short bio or tagline about the creator."}
+              </p>
+              <p className="mt-3 text-sm font-medium text-purple-600">
+                {creator.category}
+              </p>
+              <p className="mt-2 font-semibold text-slate-900">
+                NPR {creator.startingPrice} / month
+              </p>
+              <Link
+                to={`/creator/${creator.username}`}
+                className="mt-4 inline-block rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              >
+                View Profile
+              </Link>
+            </div>
           ))}
-
-          {/* No results message */}
-          {filteredCreators.length === 0 && (
-            <p className="text-center text-gray-500 col-span-full">
-              No creators found. Try another search or category.
-            </p>
-          )}
-
         </div>
-      </div>
-
+      )}
     </div>
   );
 }
-
-export default ExplorePage;

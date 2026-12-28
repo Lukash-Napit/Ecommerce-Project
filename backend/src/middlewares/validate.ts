@@ -1,5 +1,5 @@
-import { Request, Response, NextFunction } from "express";
-import { AnyZodObject, ZodError } from "zod";
+import type { NextFunction, Request, Response } from "express";
+import { ZodError, type AnyZodObject } from "zod";
 
 export const validate =
   (schema: AnyZodObject) =>
@@ -11,13 +11,13 @@ export const validate =
         params: req.params,
       });
       next();
-    } catch (error) {
-      if (error instanceof ZodError) {
+    } catch (err) {
+      if (err instanceof ZodError) {
         return res.status(400).json({
           message: "Validation failed",
-          errors: error.errors,
+          errors: err.errors,
         });
       }
-      next(error);
+      next(err);
     }
   };

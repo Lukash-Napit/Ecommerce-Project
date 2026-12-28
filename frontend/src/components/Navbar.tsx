@@ -7,6 +7,7 @@ export default function Navbar() {
   const links = [
     { name: "Explore Creators", path: "/explore" },
     { name: "Dashboard", path: "/dashboard" },
+    { name: "Creator Studio", path: "/creator-dashboard" },
     { name: "My Memberships", path: "/my-memberships" },
     { name: "Payment History", path: "/payment-history" },
   ];
@@ -20,7 +21,7 @@ export default function Navbar() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-3">
-          {links.map((link) => (
+          {links.filter((link) => !(location.pathname === "/explore" && link.path === "/creator-dashboard")).map((link) => (
             <Link
               key={link.path}
               to={link.path}

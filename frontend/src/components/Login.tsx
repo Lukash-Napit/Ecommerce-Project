@@ -88,9 +88,7 @@ const Login = () => {
             </button>
 
             <button
-              onClick={() =>
-                alert("Creator login is not implemented yet.")
-              }
+              onClick={() => navigate("/creator-dashboard")}
               className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50"
             >
               Continue as Creator

@@ -11,6 +11,8 @@ import MembershipPage from "./pages/MembershipPage";
 import MyMembershipsPage from "./pages/MyMembershipsPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import SupporterDashboard from "./pages/SupporterDashboard";
+import CreatorDashboard from "./pages/CreatorDashboard";
+import CreatePostPage from "./pages/CreatePostPage";
 
 function AppContent() {
   const location = useLocation();
@@ -36,6 +38,8 @@ function AppContent() {
         <Route path="/my-memberships" element={<MyMembershipsPage />} />
         <Route path="/payment-history" element={<PaymentHistoryPage />} />
         <Route path="/dashboard" element={<SupporterDashboard />} />
+        <Route path="/creator-dashboard" element={<CreatorDashboard />} />
+        <Route path="/creator-post/new" element={<CreatePostPage />} />
       </Routes>
     </>
   );

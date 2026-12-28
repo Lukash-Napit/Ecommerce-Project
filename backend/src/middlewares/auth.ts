@@ -38,3 +38,15 @@ export const requireAdmin = (
   }
   next();
 };
+
+export const requireCreator = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  const auth = (req as any).auth as AuthPayload | undefined;
+  if (!auth || auth.role !== "CREATOR") {
+    return res.status(403).json({ message: "Creator access required" });
+  }
+  next();
+};

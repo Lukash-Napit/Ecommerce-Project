@@ -40,11 +40,15 @@ router.post("/", requireAuth, validate(subscribeSchema), async (req, res) => {
     if (!tier || tier.creatorId !== creatorId) {
       return res.status(404).json({ message: "Tier not found" });
     }
+    if (!tier.isActive) {
+      return res.status(409).json({ message: "This membership tier is inactive" });
+    }
 
     const settings = await getOrCreateSettings();
+    const tierPrice = tier.price.toNumber();
     const platformFee =
-      Math.round(tier.price * (settings.platformFeePercent / 100) * 100) / 100;
-    const netAmount = Math.round((tier.price - platformFee) * 100) / 100;
+      Math.round(tierPrice * (settings.platformFeePercent / 100) * 100) / 100;
+    const netAmount = Math.round((tierPrice - platformFee) * 100) / 100;
 
     const subscription = await db.orm.public.Subscription.create({
       userId,
@@ -55,7 +59,7 @@ router.post("/", requireAuth, validate(subscribeSchema), async (req, res) => {
     const payment = await db.orm.public.Payment.create({
       userId,
       creatorId,
-      grossAmount: tier.price,
+      grossAmount: tierPrice,
       platformFee,
       netAmount,
       status: "Successful",

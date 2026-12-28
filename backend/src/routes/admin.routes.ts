@@ -209,7 +209,7 @@ router.get("/users", async (_req, res) => {
 router.patch("/users/:id/status", async (req, res) => {
   try {
     const { status } = req.body as { status: "Active" | "Suspended" };
-    await db.orm.public.User.where({ id: req.params.id }).update({ status });
+    await db.orm.public.User.where({ id: req.params.id }).updateFirst({ status });
     const updated = await db.orm.public.User.where({
       id: req.params.id,
     }).first();
@@ -258,7 +258,7 @@ router.patch("/creators/:id/status", async (req, res) => {
     const { status } = req.body as {
       status: "Pending" | "Verified" | "Rejected";
     };
-    await db.orm.public.CreatorProfile.where({ id: req.params.id }).update({
+    await db.orm.public.CreatorProfile.where({ id: req.params.id }).updateFirst({
       status,
     });
     const updated = await db.orm.public.CreatorProfile.where({
@@ -314,7 +314,7 @@ router.patch("/posts/:id/status", async (req, res) => {
     const { status } = req.body as {
       status: "Published" | "Flagged" | "Removed";
     };
-    await db.orm.public.Post.where({ id: req.params.id }).update({ status });
+    await db.orm.public.Post.where({ id: req.params.id }).updateFirst({ status });
     const updated = await db.orm.public.Post.where({
       id: req.params.id,
     }).first();
@@ -370,7 +370,7 @@ router.post("/categories", async (req, res) => {
 router.patch("/categories/:id", async (req, res) => {
   try {
     const { active } = req.body as { active: boolean };
-    await db.orm.public.Category.where({ id: req.params.id }).update({ active });
+    await db.orm.public.Category.where({ id: req.params.id }).updateFirst({ active });
     const updated = await db.orm.public.Category.where({
       id: req.params.id,
     }).first();
@@ -383,7 +383,7 @@ router.patch("/categories/:id", async (req, res) => {
 
 router.delete("/categories/:id", async (req, res) => {
   try {
-    await db.orm.public.Category.where({ id: req.params.id }).delete();
+    await db.orm.public.Category.where({ id: req.params.id }).deleteFirst();
     res.status(204).send();
   } catch (err) {
     console.error(err);
@@ -455,7 +455,7 @@ router.patch("/reports/:id/status", async (req, res) => {
     const { status } = req.body as {
       status: "Open" | "Resolved" | "Dismissed";
     };
-    await db.orm.public.Report.where({ id: req.params.id }).update({ status });
+    await db.orm.public.Report.where({ id: req.params.id }).updateFirst({ status });
     const updated = await db.orm.public.Report.where({
       id: req.params.id,
     }).first();
@@ -546,7 +546,7 @@ router.put("/settings", async (req, res) => {
     };
 
     await getOrCreateSettings();
-    await db.orm.public.PlatformSettings.where({ id: "global" }).update(data);
+    await db.orm.public.PlatformSettings.where({ id: "global" }).updateFirst(data);
 
     const updated = await getOrCreateSettings();
     res.json({

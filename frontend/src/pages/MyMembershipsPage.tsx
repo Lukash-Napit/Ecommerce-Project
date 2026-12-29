@@ -1,130 +1,106 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiFetch } from "../lib/api";
 
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  deleteMembership,
-  getMemberships,
-  type Membership,
-} from "../data/membershipStorage";
+interface SubscriptionItem {
+  id: string;
+  status: string;
+  joinedAt: string;
+  tier: { id: string; name: string; price: number } | null;
+  creator: { id: string; name: string; username: string; avatarUrl: string; category: string } | null;
+}
 
 export default function MyMembershipsPage() {
-  const [memberships, setMemberships] = useState<Membership[]>(
-    () => getMemberships()
-  );
+  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const navigate = useNavigate();
+  useEffect(() => {
+    apiFetch<SubscriptionItem[]>("/subscriptions/me")
+      .then(setSubscriptions)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const handleDelete = (username: string) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this membership?"
-    );
+  if (loading) return <p className="p-10 text-center text-sm text-slate-500">Loading memberships…</p>;
+  if (error) return <p className="p-10 text-center text-sm text-rose-600">{error}</p>;
 
-    if (!confirmed) return;
-
-    deleteMembership(username);
-    setMemberships(getMemberships());
-  };
+  const active = subscriptions.filter((s) => s.status === "Active");
+  const cancelled = subscriptions.filter((s) => s.status !== "Active");
 
   return (
-    <main className="min-h-screen bg-stone-50 dark:bg-stone-950 px-4 py-12">
-      <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-5xl px-4 py-10">
+      <h1 className="text-3xl font-bold text-slate-950">My Memberships</h1>
+      <p className="mt-1 text-sm text-slate-500">Creators you support and your active tiers.</p>
 
-        <h1 className="text-3xl font-bold text-stone-900 dark:text-white">
-          My Memberships
-        </h1>
-
-        <p className="mt-2 text-stone-600 dark:text-stone-300">
-          Manage your creator memberships.
-        </p>
-
-        {memberships.length === 0 ? (
-          <div className="mt-10 rounded-2xl bg-white dark:bg-stone-900 p-10 text-center shadow">
-            <h2 className="text-xl font-semibold text-stone-900 dark:text-white">
-              No Memberships Yet
-            </h2>
-
-            <p className="mt-2 text-stone-500">
-              Join a creator to see your memberships here.
-            </p>
-
-            <button
-              onClick={() => navigate("/explore")}
-              className="mt-6 rounded-lg bg-violet-700 px-6 py-3 text-white hover:bg-violet-800"
-            >
-              Explore Creators
-            </button>
-          </div>
-        ) : (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2">
-            {memberships.map((membership) => (
-              <div
-                key={membership.username}
-                className="rounded-2xl bg-white dark:bg-stone-900 p-6 shadow"
-              >
-                <div className="flex items-center gap-4">
-                  {membership.creatorAvatar ? (
-                    <img
-                      src={membership.creatorAvatar}
-                      alt={membership.creatorName}
-                      className="h-16 w-16 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-violet-100 text-violet-700">
-                      {membership.creatorName.charAt(0)}
+      {subscriptions.length === 0 ? (
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <p className="text-sm text-slate-500">You have not joined any creator membership yet.</p>
+          <Link
+            to="/explore"
+            className="mt-4 inline-block rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white"
+          >
+            Explore Creators
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-8 space-y-8">
+          {active.length > 0 && (
+            <section>
+              <h2 className="text-lg font-bold text-slate-900">Active ({active.length})</h2>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {active.map((sub) => (
+                  <div key={sub.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={sub.creator?.avatarUrl || "https://via.placeholder.com/48"}
+                        alt={sub.creator?.name || "Creator"}
+                        className="h-12 w-12 rounded-full object-cover"
+                      />
+                      <div>
+                        <Link
+                          to={`/creator/${sub.creator?.username}`}
+                          className="font-bold text-slate-900 hover:text-purple-600"
+                        >
+                          {sub.creator?.name}
+                        </Link>
+                        <p className="text-xs text-slate-500">
+                          @{sub.creator?.username} · {sub.creator?.category}
+                        </p>
+                      </div>
                     </div>
-                  )}
-
-                  <div>
-                    <h2 className="text-lg font-bold text-stone-900 dark:text-white">
-                      {membership.creatorName}
-                    </h2>
-
-                    <p className="text-sm text-stone-500">
-                      {membership.membershipTitle}
-                    </p>
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
+                      <div>
+                        <p className="font-semibold text-purple-700">{sub.tier?.name} Membership</p>
+                        <p className="text-xs text-slate-500">
+                          Joined {new Date(sub.joinedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <p className="font-bold text-slate-900">NPR {sub.tier?.price}/mo</p>
+                    </div>
                   </div>
-                </div>
-
-                <p className="mt-5 text-2xl font-bold text-violet-700">
-                  NPR {membership.membershipPrice.toLocaleString()}
-                  <span className="text-sm font-normal text-stone-500">
-                    /month
-                  </span>
-                </p>
-
-                <p className="mt-3 text-sm text-stone-500">
-                  Joined: {new Date(membership.joinedAt).toLocaleDateString()}
-                </p>
-
-                <span
-                  className={`mt-4 inline-block rounded-full px-3 py-1 text-sm ${
-                    membership.status === "Active"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-stone-200 text-stone-700"
-                  }`}
-                >
-                  {membership.status}
-                </span>
-
-                <button
-                  onClick={() => navigate(`/creator/${membership.username}`)}
-                  className="mt-5 w-full rounded-lg border border-violet-600 py-2 text-violet-700 hover:bg-violet-50"
-                >
-                  View Creator Profile
-                </button>
-
-                <button
-                  onClick={() => handleDelete(membership.username)}
-                  className="mt-3 w-full rounded-lg bg-red-600 py-2 text-white hover:bg-red-700"
-                >
-                  Delete Membership
-                </button>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
+            </section>
+          )}
 
-      </div>
-    </main>
+          {cancelled.length > 0 && (
+            <section>
+              <h2 className="text-lg font-bold text-slate-900">Inactive ({cancelled.length})</h2>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {cancelled.map((sub) => (
+                  <div key={sub.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                    <p className="font-semibold text-slate-800">
+                      {sub.creator?.name} — {sub.tier?.name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">Status: {sub.status}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

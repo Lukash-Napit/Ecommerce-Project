@@ -1,11 +1,24 @@
-import { Request, Response, NextFunction } from "express";
+import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-
-const JWT_SECRET = process.env.JWT_SECRET ?? "change-me";
 
 export interface AuthPayload {
   userId: string;
   role: "SUPPORTER" | "CREATOR" | "ADMIN";
+}
+
+function secret() {
+  return process.env.JWT_SECRET ?? "change-me";
+}
+
+export function readAuth(req: Request): AuthPayload | null {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) return null;
+
+  try {
+    return jwt.verify(header.slice(7), secret()) as AuthPayload;
+  } catch {
+    return null;
+  }
 }
 
 export const requireAuth = (
@@ -13,18 +26,10 @@ export const requireAuth = (
   res: Response,
   next: NextFunction
 ) => {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Missing token" });
-  }
-
-  try {
-    const payload = jwt.verify(header.slice(7), JWT_SECRET) as AuthPayload;
-    (req as any).auth = payload;
-    next();
-  } catch {
-    return res.status(401).json({ message: "Invalid token" });
-  }
+  const auth = readAuth(req);
+  if (!auth) return res.status(401).json({ message: "Missing or invalid token" });
+  (req as any).auth = auth;
+  next();
 };
 
 export const requireAdmin = (
@@ -45,7 +50,7 @@ export const requireCreator = (
   next: NextFunction
 ) => {
   const auth = (req as any).auth as AuthPayload | undefined;
-  if (!auth || auth.role !== "CREATOR") {
+  if (!auth || (auth.role !== "CREATOR" && auth.role !== "ADMIN")) {
     return res.status(403).json({ message: "Creator access required" });
   }
   next();

@@ -1,1 +1,1 @@
-export { db } from "../prisma/db";
+export { db, connectDb } from "../prisma/db";

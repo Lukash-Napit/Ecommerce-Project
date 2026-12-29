@@ -25,11 +25,15 @@ model User {
   passwordHash String
   role         Role       @default(SUPPORTER)
   status       UserStatus @default(Active)
+  avatarUrl    String?
   createdAt    DateTime   @default(now())
 
   creatorProfile CreatorProfile?
   subscriptions  Subscription[]
   payments       Payment[]
+  savedPosts     SavedPost[]
+  orders         Order[]
+  following      Follow[]       @relation("Follower")
 }
 
 enum CreatorStatus {
@@ -45,17 +49,20 @@ model CreatorProfile {
   username    String        @unique
   category    String
   bio         String?
-  profileImage String?
-  coverImage   String?
-  socialLinks  Json?
+  location    String?
+  website     String?
+  avatarUrl   String?
   followers   Int           @default(0)
   status      CreatorStatus @default(Pending)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  user  User             @relation(fields: [userId], references: [id])
-  tiers MembershipTier[]
-  posts Post[]
+  user     User             @relation(fields: [userId], references: [id])
+  tiers    MembershipTier[]
+  posts    Post[]
+  products Product[]
+  payments Payment[]
+  followersList Follow[]    @relation("Creator")
 }
 
 model MembershipTier {
@@ -92,19 +99,47 @@ enum PostModerationStatus {
   Published
   Flagged
   Removed
+  Draft
 }
 
 model Post {
   id          String               @id @default(cuid())
   creatorId   String
   title       String
+  excerpt     String?
   content     String
+  mediaUrl    String?
   access      PostAccess           @default(Everyone)
   status      PostModerationStatus @default(Published)
   reportCount Int                  @default(0)
   createdAt   DateTime             @default(now())
 
-  creator CreatorProfile @relation(fields: [creatorId], references: [id])
+  creator  CreatorProfile @relation(fields: [creatorId], references: [id])
+  savedBy  SavedPost[]
+}
+
+model SavedPost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  post Post @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id         String   @id @default(cuid())
+  followerId String
+  creatorId  String
+  createdAt  DateTime @default(now())
+
+  follower User           @relation("Follower", fields: [followerId], references: [id])
+  creator  CreatorProfile @relation("Creator", fields: [creatorId], references: [id])
+
+  @@unique([followerId, creatorId])
 }
 
 enum SubscriptionStatus {
@@ -139,7 +174,8 @@ model Payment {
   status      PaymentStatus @default(Pending)
   createdAt   DateTime      @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user    User           @relation(fields: [userId], references: [id])
+  creator CreatorProfile @relation(fields: [creatorId], references: [id])
 }
 
 model Category {
@@ -149,6 +185,47 @@ model Category {
   description String?
   active      Boolean  @default(true)
   createdAt   DateTime @default(now())
+}
+
+model Product {
+  id        String   @id @default(cuid())
+  creatorId String
+  title     String
+  type      String
+  price     Float
+  imageUrl  String?
+  createdAt DateTime @default(now())
+
+  creator    CreatorProfile @relation(fields: [creatorId], references: [id])
+  orderItems OrderItem[]
+}
+
+enum OrderStatus {
+  Processing
+  Shipped
+  Delivered
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String
+  total     Float
+  status    OrderStatus @default(Processing)
+  createdAt DateTime    @default(now())
+
+  user  User        @relation(fields: [userId], references: [id])
+  items OrderItem[]
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int    @default(1)
+  price     Float
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
 }
 
 enum ReportTargetType {

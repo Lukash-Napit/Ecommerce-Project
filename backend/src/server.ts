@@ -1,12 +1,23 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import authRoutes from "./routes/auth.routes";
+import categoryRoutes from "./routes/category.routes";
 import creatorRoutes from "./routes/creator.routes";
-import subscriptionRoutes from "./routes/subscription.routes";
+import followRoutes from "./routes/follow.routes";
+import savedRoutes from "./routes/saved.routes";
+import subscriptionRoutes, {
+  paymentRouter,
+} from "./routes/subscription.routes";
+import creatorStudioRoutes from "./routes/creator-studio.routes";
+import shopRoutes from "./routes/shop.routes";
+import notificationRoutes from "./routes/notification.routes";
+import reportRoutes from "./routes/report.routes";
 import adminRoutes from "./routes/admin.routes";
+import { connectDb } from "./prisma/db";
 
 dotenv.config();
+dotenv.config({ path: "backend/.env" });
 
 const app = express();
 
@@ -18,11 +29,38 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/categories", categoryRoutes);
 app.use("/api/creators", creatorRoutes);
+app.use("/api/follows", followRoutes);
+app.use("/api/saved-posts", savedRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/payments", paymentRouter);
+app.use("/api/creator", creatorStudioRoutes);
+app.use("/api/shop", shopRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/reports", reportRoutes);
 app.use("/api/admin", adminRoutes);
 
-const PORT = Number(process.env.PORT ?? 5000);
-app.listen(PORT, () => {
-  console.log(`CraftFund backend running on http://localhost:${PORT}`);
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  console.error(err);
+  const status = err?.status ?? 500;
+  res.status(status).json({
+    message: err?.message ?? "Internal server error",
+  });
 });
+
+const PORT = Number(process.env.PORT ?? 5000);
+
+async function start() {
+  try {
+    await connectDb();
+    app.listen(PORT, () => {
+      console.log(`CraftFund backend running on http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to connect to Supabase/Postgres:", err);
+    process.exit(1);
+  }
+}
+
+void start();

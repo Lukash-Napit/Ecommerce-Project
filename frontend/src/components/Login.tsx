@@ -1,108 +1,166 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
-import cart from "../assets/cart.png";
-import { useNavigate } from "react-router-dom";
-
-const Login = () => {
+export default function Login() {
   const navigate = useNavigate();
+  const { login, logout } = useAuth();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loadingRole, setLoadingRole] = useState<"SUPPORTER" | "CREATOR" | "">("");
+
+  const handleLogin = async (selectedRole: "SUPPORTER" | "CREATOR") => {
+    setError("");
+    if (!email.trim() || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
+
+    setLoadingRole(selectedRole);
+
+    try {
+      const user = await login(email.trim(), password);
+
+      if (user.role === "ADMIN") {
+        navigate("/admin/overview", { replace: true });
+        return;
+      }
+
+      if (selectedRole === "CREATOR" && user.role !== "CREATOR") {
+        logout();
+        setError(
+          "This account is registered as a Supporter. Use 'Continue as Supporter' or sign up as a Creator."
+        );
+        return;
+      }
+
+      if (selectedRole === "SUPPORTER" && user.role !== "SUPPORTER") {
+        logout();
+        setError(
+          "This account is registered as a Creator. Use 'Continue as Creator' to open your Creator Studio."
+        );
+        return;
+      }
+
+      if (selectedRole === "CREATOR") {
+        navigate("/creator/dashboard", { replace: true });
+      } else {
+        navigate("/supporter/dashboard", { replace: true });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setLoadingRole("");
+    }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void handleLogin("SUPPORTER");
+  };
 
   return (
-    <div>
-      <div className="flex justify-between items-center bg-gray-100 p-4 pb-4 mb-22">
-        <div className="text-3xl font-bold">Craftfund</div>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <Link to="/explore" className="text-sm font-semibold text-purple-700">
+          ← Back to CraftFund
+        </Link>
+        <h1 className="mt-6 text-3xl font-bold text-slate-950">
+          Welcome to CraftFund
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Choose how you want to use your account.
+        </p>
 
-        <div className="text-lg font-bold">Explore</div>
-
-        <div className="text-lg font-bold">Creators</div>
-
-        <div className="text-lg font-bold">Categories</div>
-
-        <div className="text-lg font-bold">How it works</div>
-
-        <div className="text-lg font-bold">
-          <img
-            src={cart}
-            alt="Shopping cart"
-            className="w-6 h-6 inline-block mr-2"
-          />
-        </div>
-
-        <button
-          onClick={() => navigate("/login")}
-          className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
-        >
-          Login
-        </button>
-
-        <button
-          onClick={() => navigate("/register")}
-          className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50"
-        >
-          Sign Up
-        </button>
-      </div>
-
-      <h1 className="text-5xl font-bold mb-4 text-center">
-        Welcome to CraftFund
-      </h1>
-
-      <p className="text-lg mb-8 text-center">
-        Choose how you want to use your account
-      </p>
-
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="p-4 mt-18 mb-24 bg-gray-100">
-          <h2 className="text-2xl font-bold mb-4 text-center">
-            Log IN
-          </h2>
-
-          <label className="block text-lg font-medium mb-2">
-            Email:
-          </label>
-
-          <input
-            type="email"
-            placeholder="Enter your Email"
-            className="w-full border-2 border-gray-400 rounded-md p-3 mb-5 text-lg focus:outline-none focus:border-blue-500"
-          />
-
-          <label className="block text-lg font-medium mb-2">
-            Password:
-          </label>
-
-          <input
-            type="password"
-            placeholder="Enter your Password"
-            className="w-full border-2 border-gray-400 rounded-md p-3 mb-5 text-lg focus:outline-none focus:border-blue-500"
-          />
-
-          <p className="text-lg font-bold text-center">
-            Choose account Type
-          </p>
-
-          <div className="flex justify-center space-x-4 mt-4 mb-4">
-            <button
-              onClick={() => navigate("/explore")}
-              className="bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
-            >
-              Continue as Supporter
-            </button>
-
-            <button
-              onClick={() => navigate("/creator-dashboard")}
-              className="bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50"
-            >
-              Continue as Creator
-            </button>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">
+              Email
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+              className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-purple-500"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-purple-500"
+            />
           </div>
 
-          <p className="text-lg text-center">
-            Supporters join memberships and buy creator products.
-            Creators publish and sell products.
+          <div>
+            <p className="mb-2 text-sm font-medium text-slate-700">
+              Choose account type
+            </p>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                disabled={loadingRole !== ""}
+                onClick={() => void handleLogin("SUPPORTER")}
+                className="w-full rounded-xl bg-purple-600 py-3 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-60"
+              >
+                {loadingRole === "SUPPORTER"
+                  ? "Logging in…"
+                  : "Continue as Supporter"}
+              </button>
+              <button
+                type="button"
+                disabled={loadingRole !== ""}
+                onClick={() => void handleLogin("CREATOR")}
+                className="w-full rounded-xl border-2 border-purple-600 bg-white py-3 text-sm font-semibold text-purple-700 hover:bg-purple-50 disabled:opacity-60"
+              >
+                {loadingRole === "CREATOR"
+                  ? "Logging in…"
+                  : "Continue as Creator"}
+              </button>
+            </div>
+          </div>
+
+          {error ? (
+            <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {error}
+            </p>
+          ) : null}
+        </form>
+
+        <p className="mt-4 text-xs text-slate-500">
+          Supporters join memberships and buy creator products. Creators publish
+          posts and manage subscribers.
+        </p>
+
+        <p className="mt-6 text-center text-xs text-slate-500">
+          Don't have an account?{" "}
+          <Link to="/signup" className="font-semibold text-purple-700">
+            Sign up
+          </Link>
+        </p>
+
+        <div className="mt-6 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+          <p className="font-semibold text-slate-700">Seeded test accounts</p>
+          <p className="mt-1">
+            Supporter: <code>supporter@craftfund.com</code> /{" "}
+            <code>supporter123</code>
+          </p>
+          <p>
+            Creator: <code>aarav@craftfund.com</code> / <code>creator123</code>
           </p>
         </div>
       </div>
     </div>
   );
-};
-
-export default Login;
+}

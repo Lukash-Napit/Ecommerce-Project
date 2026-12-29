@@ -186,7 +186,7 @@ model Payment {
   creatorId       String
   tierId          String?
   provider        PaymentProvider @default(Legacy)
-  pidx            String?         @unique
+  pidx            String?
   purchaseOrderId String?         @unique
   amount          Decimal         @db.Decimal(10, 2)
   amountPaisa     Int
@@ -207,6 +207,7 @@ model Payment {
   @@index([userId, createdAt])
   @@index([creatorId, createdAt])
   @@index([tierId])
+  @@index([pidx])
 }
 
 model Category {

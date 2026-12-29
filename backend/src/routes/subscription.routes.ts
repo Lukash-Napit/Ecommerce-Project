@@ -132,9 +132,19 @@ paymentRouter.post(
   "/initialize",
   requireAuth,
   requireSupporter,
-  validate(z.object({ body: z.object({ tierId: z.string().min(1) }).strict() })),
+  validate(z.object({
+    body: z.object({
+      tierId: z.string().min(1).optional(),
+      tierIds: z.array(z.string().min(1)).min(1).optional(),
+    }).strict().refine((body) => Boolean(body.tierId) !== Boolean(body.tierIds), {
+      message: "Provide either tierId or tierIds",
+    }),
+  })),
   wrap(async (req, res) => {
-    const result = await initializeMembershipPayment((req as any).auth.userId, req.body.tierId);
+    const result = await initializeMembershipPayment(
+      (req as any).auth.userId,
+      req.body.tierIds ?? req.body.tierId!
+    );
     res.status(201).json(result);
   })
 );

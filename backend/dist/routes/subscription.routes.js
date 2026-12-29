@@ -98,8 +98,15 @@ const listMyPayments = (0, http_1.wrap)(async (req, res) => {
         };
     }));
 });
-exports.paymentRouter.post("/initialize", auth_1.requireAuth, auth_1.requireSupporter, (0, validate_1.validate)(zod_1.z.object({ body: zod_1.z.object({ tierId: zod_1.z.string().min(1) }).strict() })), (0, http_1.wrap)(async (req, res) => {
-    const result = await (0, payment_service_1.initializeMembershipPayment)(req.auth.userId, req.body.tierId);
+exports.paymentRouter.post("/initialize", auth_1.requireAuth, auth_1.requireSupporter, (0, validate_1.validate)(zod_1.z.object({
+    body: zod_1.z.object({
+        tierId: zod_1.z.string().min(1).optional(),
+        tierIds: zod_1.z.array(zod_1.z.string().min(1)).min(1).optional(),
+    }).strict().refine((body) => Boolean(body.tierId) !== Boolean(body.tierIds), {
+        message: "Provide either tierId or tierIds",
+    }),
+})), (0, http_1.wrap)(async (req, res) => {
+    const result = await (0, payment_service_1.initializeMembershipPayment)(req.auth.userId, req.body.tierIds ?? req.body.tierId);
     res.status(201).json(result);
 }));
 exports.paymentRouter.get("/verify", auth_1.requireAuth, auth_1.requireSupporter, (0, validate_1.validate)(zod_1.z.object({ query: zod_1.z.object({ pidx: zod_1.z.string().min(1) }) })), (0, http_1.wrap)(async (req, res) => {

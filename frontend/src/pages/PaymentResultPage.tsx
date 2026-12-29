@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiFetch } from "../lib/api";
+import { useCart } from "../context/CartContext";
 
 type VerificationResult = {
   status: string;
   successful: boolean;
+  subscriptionCount?: number;
 };
 
 export default function PaymentResultPage() {
+  const { removeFromCart } = useCart();
   const [searchParams] = useSearchParams();
   const pidx = searchParams.get("pidx");
   const [result, setResult] = useState<VerificationResult | null>(null);
@@ -40,10 +43,23 @@ export default function PaymentResultPage() {
     };
   }, [pidx, retry]);
 
+  useEffect(() => {
+    if (!result?.successful) return;
+    try {
+      const tierIds: unknown = JSON.parse(sessionStorage.getItem("craftfund_checkout_tier_ids") || "[]");
+      if (Array.isArray(tierIds)) tierIds.forEach((tierId) => {
+        if (typeof tierId === "string") removeFromCart(tierId);
+      });
+      sessionStorage.removeItem("craftfund_checkout_tier_ids");
+    } catch {
+      sessionStorage.removeItem("craftfund_checkout_tier_ids");
+    }
+  }, [result, removeFromCart]);
+
   const title = loading
     ? "Checking your payment"
     : result?.successful
-      ? "Membership activated"
+      ? result.subscriptionCount === 1 ? "Membership activated" : "Memberships activated"
       : result?.status === "Pending"
         ? "Payment is still pending"
         : result?.status === "Cancelled"
@@ -59,7 +75,9 @@ export default function PaymentResultPage() {
   const message = loading
     ? "We are confirming the transaction directly with Khalti. Keep this page open."
     : result?.successful
-      ? "Your membership is active for one month. It will not renew automatically."
+      ? result.subscriptionCount === 1
+        ? "Your membership is active for one month. It will not renew automatically."
+        : "Your memberships are active for one month. They will not renew automatically."
       : result?.status === "Pending"
         ? "Khalti has not confirmed this payment yet. No membership access has been granted."
         : result?.status === "Cancelled"

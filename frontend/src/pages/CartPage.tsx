@@ -10,8 +10,8 @@ export default function CartPage() {
   const [error, setError] = useState("");
 
   const handleCheckout = async () => {
-    if (items.length !== 1) {
-      setError("Pay for one membership tier at a time. Remove other tiers from your cart first.");
+    if (items.length === 0) {
+      setError("Your cart is empty.");
       return;
     }
     setLoading(true);
@@ -19,8 +19,9 @@ export default function CartPage() {
     try {
       const result = await apiFetch<{ paymentUrl: string }>("/payments/initialize", {
         method: "POST",
-        body: JSON.stringify({ tierId: items[0].id }),
+        body: JSON.stringify({ tierIds: items.map((item) => item.id) }),
       });
+      sessionStorage.setItem("craftfund_checkout_tier_ids", JSON.stringify(items.map((item) => item.id)));
       window.location.assign(result.paymentUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start payment");
@@ -64,10 +65,10 @@ export default function CartPage() {
             <div className="h-fit rounded-2xl bg-white p-6 shadow-sm">
               <h2 className="mb-4 text-lg font-bold text-slate-900">Order Summary</h2>
               <div className="mb-4 flex justify-between border-t pt-3 text-sm">
-                <span className="font-semibold">Total</span>
+                <span className="font-semibold">Membership subtotal</span>
                 <span className="font-bold text-purple-700">NPR {total.toFixed(2)}</span>
               </div>
-              <p className="mb-4 text-xs leading-5 text-slate-500">Membership payments are processed one tier at a time. Access lasts one month and does not renew automatically.</p>
+              <p className="mb-4 text-xs leading-5 text-slate-500">All memberships in your cart will be paid in one Khalti transaction. The platform fee is added at checkout. Each membership lasts one month and does not renew automatically.</p>
               <button onClick={() => void handleCheckout()} disabled={loading} className="w-full rounded-xl bg-purple-700 px-6 py-3 font-semibold text-white hover:bg-purple-800 disabled:opacity-50">
                 {loading ? "Opening Khalti…" : "Continue to Khalti"}
               </button>

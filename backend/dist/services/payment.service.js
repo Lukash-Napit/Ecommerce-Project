@@ -103,54 +103,62 @@ function paymentStatusForProvider(status) {
             return "Pending";
     }
 }
-async function initializeMembershipPayment(userId, tierId) {
+async function initializeMembershipPayment(userId, requestedTierIds) {
     const { frontendUrl } = khaltiConfig();
-    const tier = await prisma_1.db.orm.public.MembershipTier.where({ id: tierId }).first();
-    if (!tier)
-        throw new http_1.HttpError(404, "Membership tier not found");
-    if (!tier.isActive)
-        throw new http_1.HttpError(409, "This membership tier is inactive");
-    const creator = await prisma_1.db.orm.public.CreatorProfile.where({ id: tier.creatorId }).first();
-    if (!creator || creator.status !== "Verified") {
-        throw new http_1.HttpError(404, "Creator not found");
-    }
-    if (creator.userId === userId) {
-        throw new http_1.HttpError(400, "You cannot purchase your own membership");
-    }
-    const subscriptions = await prisma_1.db.orm.public.Subscription.where({ userId, tierId }).all();
-    const now = Date.now();
-    const alreadyActive = subscriptions.some((subscription) => {
-        if (subscription.status !== "Active")
-            return false;
-        return !subscription.expiresAt || new Date(subscription.expiresAt).getTime() > now;
-    });
-    if (alreadyActive) {
-        throw new http_1.HttpError(409, "You already have an active membership for this tier");
-    }
+    const tierIds = [...new Set(Array.isArray(requestedTierIds) ? requestedTierIds : [requestedTierIds])];
+    if (tierIds.length === 0)
+        throw new http_1.HttpError(400, "Add at least one membership tier to your cart");
+    const tiers = await Promise.all(tierIds.map((tierId) => prisma_1.db.orm.public.MembershipTier.where({ id: tierId }).first()));
+    if (tiers.some((tier) => !tier))
+        throw new http_1.HttpError(404, "One or more membership tiers were not found");
+    const items = await Promise.all(tiers.map(async (tier) => {
+        if (!tier.isActive)
+            throw new http_1.HttpError(409, `${tier.name} membership is inactive`);
+        const creator = await prisma_1.db.orm.public.CreatorProfile.where({ id: tier.creatorId }).first();
+        if (!creator || creator.status !== "Verified")
+            throw new http_1.HttpError(404, "A creator in this cart was not found");
+        if (creator.userId === userId)
+            throw new http_1.HttpError(400, "You cannot purchase your own membership");
+        const subscriptions = await prisma_1.db.orm.public.Subscription.where({ userId, tierId: tier.id }).all();
+        const now = Date.now();
+        if (subscriptions.some((subscription) => subscription.status === "Active" &&
+            (!subscription.expiresAt || new Date(subscription.expiresAt).getTime() > now))) {
+            throw new http_1.HttpError(409, `You already have an active ${tier.name} membership`);
+        }
+        return { tier, creator };
+    }));
     const settings = await (0, helpers_1.getSettings)();
-    const baseAmount = new bignumber_js_1.default(String(tier.price));
-    const platformFee = baseAmount
-        .multipliedBy(Number(settings.platformFeePercent) || 0)
-        .dividedBy(100)
-        .decimalPlaces(2, bignumber_js_1.default.ROUND_HALF_UP);
-    const totalAmount = baseAmount.plus(platformFee).decimalPlaces(2, bignumber_js_1.default.ROUND_HALF_UP);
-    const amountPaisa = totalAmount.multipliedBy(100).integerValue(bignumber_js_1.default.ROUND_HALF_UP).toNumber();
+    const paymentItems = items.map(({ tier, creator }) => {
+        const baseAmount = new bignumber_js_1.default(String(tier.price));
+        const platformFee = baseAmount.multipliedBy(Number(settings.platformFeePercent) || 0)
+            .dividedBy(100).decimalPlaces(2, bignumber_js_1.default.ROUND_HALF_UP);
+        const totalAmount = baseAmount.plus(platformFee).decimalPlaces(2, bignumber_js_1.default.ROUND_HALF_UP);
+        return { tier, creator, baseAmount, platformFee, totalAmount,
+            amountPaisa: totalAmount.multipliedBy(100).integerValue(bignumber_js_1.default.ROUND_HALF_UP).toNumber() };
+    });
+    const amountPaisa = paymentItems.reduce((sum, item) => sum + item.amountPaisa, 0);
     if (!Number.isSafeInteger(amountPaisa) || amountPaisa < 1000) {
         throw new http_1.HttpError(400, "Khalti requires a payment of at least NPR 10");
     }
     const orderId = `cf-${(0, node_crypto_1.randomUUID)()}`;
-    const payment = await prisma_1.db.orm.public.Payment.create({
-        userId,
-        creatorId: creator.id,
-        tierId: tier.id,
-        provider: "KHALTI",
-        purchaseOrderId: orderId,
-        amount: totalAmount,
-        amountPaisa,
-        grossAmount: totalAmount.toNumber(),
-        platformFee: platformFee.toNumber(),
-        netAmount: baseAmount.toNumber(),
-        status: "Pending",
+    const payments = await prisma_1.db.transaction(async (tx) => {
+        const createdPayments = [];
+        for (const [index, item] of paymentItems.entries()) {
+            createdPayments.push(await tx.orm.public.Payment.create({
+                userId,
+                creatorId: item.creator.id,
+                tierId: item.tier.id,
+                provider: "KHALTI",
+                purchaseOrderId: `${orderId}-${index + 1}`,
+                amount: item.totalAmount,
+                amountPaisa: item.amountPaisa,
+                grossAmount: item.totalAmount.toNumber(),
+                platformFee: item.platformFee.toNumber(),
+                netAmount: item.baseAmount.toNumber(),
+                status: "Pending",
+            }));
+        }
+        return createdPayments;
     });
     try {
         const supporter = await prisma_1.db.orm.public.User.where({ id: userId }).first();
@@ -159,14 +167,14 @@ async function initializeMembershipPayment(userId, tierId) {
             website_url: frontendUrl,
             amount: amountPaisa,
             purchase_order_id: orderId,
-            purchase_order_name: `${creator.displayName} ${tier.name} Membership`,
+            purchase_order_name: `${paymentItems.length} CraftFund membership${paymentItems.length === 1 ? "" : "s"}`,
             ...(supporter
                 ? { customer_info: { name: supporter.name, email: supporter.email } }
                 : {}),
-            amount_breakdown: [
+            amount_breakdown: paymentItems.flatMap(({ tier, baseAmount, platformFee }) => [
                 { label: `${tier.name} membership`, amount: baseAmount.multipliedBy(100).toNumber() },
-                { label: "Platform fee", amount: platformFee.multipliedBy(100).toNumber() },
-            ],
+                ...(platformFee.isGreaterThan(0) ? [{ label: `${tier.name} platform fee`, amount: platformFee.multipliedBy(100).toNumber() }] : []),
+            ]),
         });
         if (!response.pidx || !response.payment_url) {
             throw new http_1.HttpError(502, "Khalti returned an incomplete payment response");
@@ -175,95 +183,98 @@ async function initializeMembershipPayment(userId, tierId) {
         if (paymentUrl.protocol !== "https:" || !paymentUrl.hostname.endsWith(".khalti.com")) {
             throw new http_1.HttpError(502, "Khalti returned an invalid payment URL");
         }
-        await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
-            pidx: response.pidx,
-            updatedAt: new Date(),
+        await prisma_1.db.transaction(async (tx) => {
+            for (const payment of payments) {
+                await tx.orm.public.Payment.where({ id: payment.id }).updateFirst({ pidx: response.pidx, updatedAt: new Date() });
+            }
         });
-        return { paymentUrl: paymentUrl.toString(), pidx: response.pidx, paymentId: payment.id };
+        return { paymentUrl: paymentUrl.toString(), pidx: response.pidx, paymentIds: payments.map((payment) => payment.id) };
     }
     catch (error) {
-        await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
-            status: "Failed",
-            updatedAt: new Date(),
-        });
+        for (const payment of payments) {
+            await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({ status: "Failed", updatedAt: new Date() });
+        }
         throw error;
     }
 }
 async function verifyMembershipPayment(userId, pidx) {
-    const payment = await prisma_1.db.orm.public.Payment.where({ pidx }).first();
-    if (!payment || payment.provider !== "KHALTI") {
+    const payments = await prisma_1.db.orm.public.Payment.where({ pidx }).all();
+    if (payments.length === 0 || payments.some((payment) => payment.provider !== "KHALTI")) {
         throw new http_1.HttpError(404, "Payment not found");
     }
-    if (payment.userId !== userId)
+    if (payments.some((payment) => payment.userId !== userId)) {
         throw new http_1.HttpError(403, "This payment does not belong to you");
-    if (payment.status === "Successful") {
-        const subscription = await prisma_1.db.orm.public.Subscription.where({ paymentId: payment.id }).first();
-        return { status: "Successful", successful: true, subscription };
+    }
+    if (payments.every((payment) => payment.status === "Successful")) {
+        const subscriptions = await Promise.all(payments.map((payment) => prisma_1.db.orm.public.Subscription.where({ paymentId: payment.id }).first()));
+        return { status: "Successful", successful: true, subscriptions, subscriptionCount: subscriptions.length };
     }
     const lookup = await khaltiPost("/epayment/lookup/", { pidx });
-    if (lookup.pidx !== payment.pidx) {
+    if (lookup.pidx !== pidx) {
         throw new http_1.HttpError(502, "Khalti returned a mismatched payment identifier");
     }
     if (lookup.status !== "Completed") {
         const status = paymentStatusForProvider(lookup.status);
         if (status !== "Pending") {
-            await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
-                status,
-                transactionId: lookup.transaction_id ?? null,
-                updatedAt: new Date(),
-            });
+            for (const payment of payments) {
+                await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
+                    status, transactionId: lookup.transaction_id ?? null, updatedAt: new Date(),
+                });
+            }
         }
         return { status, successful: false };
     }
-    if (lookup.total_amount !== payment.amountPaisa) {
-        await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
-            status: "Failed",
-            transactionId: lookup.transaction_id ?? null,
-            updatedAt: new Date(),
-        });
+    const expectedAmount = payments.reduce((sum, payment) => sum + payment.amountPaisa, 0);
+    if (lookup.total_amount !== expectedAmount) {
+        for (const payment of payments) {
+            await prisma_1.db.orm.public.Payment.where({ id: payment.id }).updateFirst({
+                status: "Failed", transactionId: lookup.transaction_id ?? null, updatedAt: new Date(),
+            });
+        }
         throw new http_1.HttpError(409, "Verified payment amount did not match the order");
     }
     try {
-        const subscription = await prisma_1.db.transaction(async (tx) => {
-            const current = await tx.orm.public.Payment.where({ id: payment.id }).first();
-            if (!current)
-                throw new http_1.HttpError(404, "Payment not found");
-            if (current.status === "Successful") {
-                return await tx.orm.public.Subscription.where({ paymentId: current.id }).first();
+        const subscriptions = await prisma_1.db.transaction(async (tx) => {
+            const createdSubscriptions = [];
+            for (const payment of payments) {
+                const current = await tx.orm.public.Payment.where({ id: payment.id }).first();
+                if (!current)
+                    throw new http_1.HttpError(404, "Payment not found");
+                if (current.status === "Successful") {
+                    const existing = await tx.orm.public.Subscription.where({ paymentId: current.id }).first();
+                    if (existing) {
+                        createdSubscriptions.push(existing);
+                        continue;
+                    }
+                }
+                const currentTier = current.tierId
+                    ? await tx.orm.public.MembershipTier.where({ id: current.tierId }).first()
+                    : null;
+                if (!currentTier || currentTier.creatorId !== current.creatorId) {
+                    throw new http_1.HttpError(409, "A membership tier no longer matches this payment");
+                }
+                const startsAt = new Date();
+                const created = await tx.orm.public.Subscription.create({
+                    userId: current.userId, tierId: currentTier.id, status: "Active",
+                    startsAt, expiresAt: addOneMonth(startsAt), paymentId: current.id,
+                });
+                await tx.orm.public.Payment.upsert({
+                    conflictOn: ["id"], create: current,
+                    update: { status: "Successful", transactionId: lookup.transaction_id ?? null,
+                        completedAt: startsAt, updatedAt: startsAt },
+                });
+                createdSubscriptions.push(created);
             }
-            const currentTier = await tx.orm.public.MembershipTier.where({ id: current.tierId }).first();
-            if (!currentTier || currentTier.creatorId !== current.creatorId) {
-                throw new http_1.HttpError(409, "Membership tier no longer matches this payment");
-            }
-            const startsAt = new Date();
-            const created = await tx.orm.public.Subscription.create({
-                userId: current.userId,
-                tierId: currentTier.id,
-                status: "Active",
-                startsAt,
-                expiresAt: addOneMonth(startsAt),
-                paymentId: current.id,
-            });
-            await tx.orm.public.Payment.upsert({
-                conflictOn: ["id"],
-                create: current,
-                update: {
-                    status: "Successful",
-                    transactionId: lookup.transaction_id ?? null,
-                    completedAt: startsAt,
-                    updatedAt: startsAt,
-                },
-            });
-            return created;
+            return createdSubscriptions;
         });
-        return { status: "Successful", successful: true, subscription };
+        return { status: "Successful", successful: true, subscriptions, subscriptionCount: subscriptions.length };
     }
     catch (error) {
-        // A unique paymentId on Subscription makes concurrent verification idempotent.
-        const refreshed = await prisma_1.db.orm.public.Payment.where({ id: payment.id }).first();
-        if (refreshed?.status === "Successful") {
-            const subscription = await prisma_1.db.orm.public.Subscription.where({ paymentId: payment.id }).first();
-            return { status: "Successful", successful: true, subscription };
+        // Unique subscription payment IDs make concurrent verification idempotent.
+        const refreshedPayments = await prisma_1.db.orm.public.Payment.where({ pidx }).all();
+        if (refreshedPayments.length && refreshedPayments.every((payment) => payment.status === "Successful")) {
+            const subscriptions = await Promise.all(refreshedPayments.map((payment) => prisma_1.db.orm.public.Subscription.where({ paymentId: payment.id }).first()));
+            return { status: "Successful", successful: true, subscriptions };
         }
         throw error;
     }

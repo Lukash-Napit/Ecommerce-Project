@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 import type { Contract } from "./contract.d.ts";
-import contractJson from "./contract.json" with { type: "json" };
+import contractJson from "./contract.json";
 
 dotenv.config();
 dotenv.config({ path: "backend/.env" });

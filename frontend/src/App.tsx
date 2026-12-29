@@ -46,6 +46,11 @@ import AdminReports from "./admin/pages/AdminReports";
 import AdminNotifications from "./admin/pages/AdminNotifications";
 import AdminSettings from "./admin/pages/AdminSettings";
 
+import { CartProvider } from "./context/CartContext";
+import FeedPage from "./pages/FeedPage";
+import LandingPage from "./pages/LandingPage";
+import CartPage from "./pages/CartPage";
+
 const HIDE_NAVBAR_EXACT = ["/login", "/signup", "/admin/login"];
 
 function hideNavbarFor(pathname: string): boolean {
@@ -79,7 +84,7 @@ function AppShell() {
 
       <Routes>
         {/* Public */}
-        <Route path="/" element={<Navigate to="/explore" replace />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SignUp />} />
@@ -160,6 +165,24 @@ function AppShell() {
         </Route>
 
         <Route path="*" element={<NotFound />} />
+
+        <Route path="/" element={<LandingPage />} />
+<Route
+  path="/feed"
+  element={
+    <ProtectedRoute role="SUPPORTER">
+      <FeedPage />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/cart"
+  element={
+    <ProtectedRoute role="SUPPORTER">
+      <CartPage />
+    </ProtectedRoute>
+  }
+/>
       </Routes>
     </div>
   );
@@ -169,7 +192,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppShell />
+        <CartProvider>
+          <AppShell />
+        </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   );

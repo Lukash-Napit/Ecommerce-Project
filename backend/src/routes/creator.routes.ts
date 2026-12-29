@@ -1,4 +1,21 @@
 import { Router } from "express";
+import { z } from "zod";
+import {
+  createProfile,
+  getOwnProfile,
+  getPublicProfile,
+  updateProfile,
+} from "../controllers/creator-profile.controller";
+import {
+  createTier,
+  deleteTier,
+  getOwnTiers,
+  getPublicTiers,
+  updateTier,
+} from "../controllers/membership-tier.controller";
+import { requireAuth, requireCreator } from "../middlewares/auth";
+import { validate } from "../middlewares/validate";
+import { createTierSchema, updateTierSchema } from "../validators/membership-tier.validation";
 import { db } from "../lib/prisma";
 import { HttpError, wrap } from "../lib/http";
 import { requireAuth, readAuth } from "../middlewares/auth";

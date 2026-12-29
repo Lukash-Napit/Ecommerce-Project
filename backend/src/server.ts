@@ -16,6 +16,11 @@ import reportRoutes from "./routes/report.routes";
 import adminRoutes from "./routes/admin.routes";
 import { connectDb } from "./prisma/db";
 
+import feedRoutes from "./routes/feed.routes";
+import uploadRoutes from "./routes/upload.routes";
+import cartRoutes from "./routes/cart.routes";
+
+
 dotenv.config();
 dotenv.config({ path: "backend/.env" });
 
@@ -40,6 +45,10 @@ app.use("/api/shop", shopRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/admin", adminRoutes);
+
+app.use("/api/feed", feedRoutes);
+app.use("/api/upload", uploadRoutes);
+app.use("/api/cart", cartRoutes);
 
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);

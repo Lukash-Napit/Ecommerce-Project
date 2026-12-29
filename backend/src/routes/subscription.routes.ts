@@ -39,6 +39,9 @@ router.post(
     if (alreadyActive) {
       throw new HttpError(409, "You are already an active member of this tier");
     }
+    if (!tier.isActive) {
+      return res.status(409).json({ message: "This membership tier is inactive" });
+    }
 
     const settings = await getSettings();
     const platformFee = round2(

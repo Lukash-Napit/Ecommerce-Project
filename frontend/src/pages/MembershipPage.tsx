@@ -1,181 +1,144 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { apiFetch } from "../lib/api";
+import { useParams, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
+
+interface Creator {
+  id: string;
+  displayName: string;
+  username: string;
+  bio: string;
+  avatarUrl: string;
+}
 
 interface Tier {
   id: string;
   name: string;
   price: number;
+  description: string;
   benefits: string[];
 }
 
-interface CreatorData {
-  id: string;
-  name: string;
-  username: string;
-  tiers: Tier[];
-}
-
 export default function MembershipPage() {
-  const { username } = useParams();
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-
-  const [creator, setCreator] = useState<CreatorData | null>(null);
-  const [selectedTierId, setSelectedTierId] = useState<string>("");
+  const { username } = useParams<{ username: string }>();
+  const { token, user } = useAuth();
+  const { addToCart, isInCart } = useCart();
+  const [creator, setCreator] = useState<Creator | null>(null);
+  const [tiers, setTiers] = useState<Tier[]>([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!username) return;
-    apiFetch<CreatorData>(`/creators/${username}`)
-      .then((data) => {
-        setCreator(data);
-        const fromQuery = searchParams.get("tier");
-        if (fromQuery) {
-          setSelectedTierId(fromQuery);
-        } else if (data.tiers[0]) {
-          setSelectedTierId(data.tiers[0].id);
+    async function loadData() {
+      try {
+        const creatorRes = await fetch(`http://localhost:5000/api/creators/${username}`);
+        if (!creatorRes.ok) {
+          console.error("Creator fetch failed:", creatorRes.status);
+          setLoading(false);
+          return;
         }
-      })
-      .catch((err) => setError(err.message || "Failed to load membership"))
-      .finally(() => setLoading(false));
-  }, [username, searchParams]);
+        const creatorData = await creatorRes.json();
+        const creatorObj = creatorData.data || creatorData;
+        setCreator(creatorObj);
 
-  if (loading) return <p className="p-10 text-center text-sm text-slate-500">Loading…</p>;
-  if (error || !creator) return <p className="p-10 text-center text-sm text-rose-600">{error}</p>;
-
-  const selectedTier =
-    creator.tiers.find((t) => t.id === selectedTierId) || creator.tiers[0];
-
-  const platformFee = selectedTier
-    ? Math.round(selectedTier.price * 0.05 * 100) / 100
-    : 0;
-  const total = selectedTier
-    ? Math.round((selectedTier.price + platformFee) * 100) / 100
-    : 0;
-
-  const handleConfirm = async () => {
-    if (!user) {
-      navigate("/login", { state: { from: { pathname: `/creator/${creator.username}/membership` } } });
-      return;
+        const tiersRes = await fetch(`http://localhost:5000/api/creators/${creatorObj.id}/tiers`);
+        if (tiersRes.ok) {
+          const tiersData = await tiersRes.json();
+          const tiersList = tiersData.data || tiersData;
+          setTiers(Array.isArray(tiersList) ? tiersList : []);
+        }
+      } catch (err) {
+        console.error("Failed to load membership page:", err);
+      } finally {
+        setLoading(false);
+      }
     }
+    loadData();
+  }, [username]);
 
-    if (!selectedTier) return;
-    setSubmitting(true);
-    setError("");
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center text-slate-500">Loading...</div>;
+  }
 
-    try {
-      await apiFetch("/subscriptions", {
-        method: "POST",
-        body: JSON.stringify({
-          creatorId: creator.id,
-          tierId: selectedTier.id,
-        }),
-      });
-      navigate("/supporter/dashboard");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Subscription failed");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  if (!creator) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-slate-900">Creator not found</h1>
+          <Link to="/explore" className="mt-4 inline-block text-purple-700 hover:underline">Back to Explore</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const isOwnProfile = user?.id === creator.id;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-950">
-        Choose your membership
-      </h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Support {creator.name} and unlock exclusive content.
-      </p>
-
-      <div className="mt-8 grid gap-6 md:grid-cols-3">
-        {creator.tiers.map((tier) => {
-          const active = tier.id === selectedTier?.id;
-          return (
-            <div
-              key={tier.id}
-              onClick={() => setSelectedTierId(tier.id)}
-              className={`cursor-pointer rounded-2xl border-2 bg-white p-6 transition ${
-                active
-                  ? "border-purple-600 shadow-md"
-                  : "border-slate-200 hover:border-purple-300"
-              }`}
-            >
-              <h2 className="text-lg font-bold text-slate-900">{tier.name}</h2>
-              <p className="mt-1 text-2xl font-bold text-purple-700">
-                NPR {tier.price}
-                <span className="text-xs font-normal text-slate-500"> / month</span>
-              </p>
-              <ul className="mt-4 space-y-1.5 text-xs text-slate-600">
-                {tier.benefits.map((b, idx) => (
-                  <li key={idx}>✓ {b}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                className={`mt-5 w-full rounded-xl py-2 text-sm font-semibold ${
-                  active
-                    ? "bg-purple-600 text-white"
-                    : "bg-slate-100 text-slate-700"
-                }`}
-              >
-                {active ? "Selected" : "Choose"}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {selectedTier ? (
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-bold text-slate-900">Order Summary</h2>
-          <div className="mt-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span>Creator</span>
-              <span className="font-semibold">{creator.name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Plan</span>
-              <span>{selectedTier.name} Membership</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>NPR {selectedTier.price}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Platform Fee (5%)</span>
-              <span>NPR {platformFee}</span>
-            </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-950">
-              <span>Total</span>
-              <span>NPR {total}</span>
-            </div>
+    <div className="min-h-screen bg-slate-50 py-12">
+      <div className="mx-auto max-w-5xl px-4">
+        {/* Creator Header */}
+        <div className="mb-8 flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm">
+          <img
+            src={creator.avatarUrl || "/avatars/avatar-1.png"}
+            alt={creator.displayName}
+            className="h-16 w-16 rounded-full object-cover"
+          />
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">{creator.displayName}</h1>
+            <p className="text-slate-500">@{creator.username}</p>
+            <p className="mt-1 text-sm text-slate-600">{creator.bio}</p>
           </div>
-
-          {error ? (
-            <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            onClick={handleConfirm}
-            disabled={submitting}
-            className="mt-6 w-full rounded-xl bg-purple-600 py-3 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-60"
-          >
-            {submitting
-              ? "Processing…"
-              : user
-                ? `Pay NPR ${total}`
-                : "Log in to Subscribe"}
-          </button>
         </div>
-      ) : null}
+
+        {/* Tiers Grid */}
+        <h2 className="mb-6 text-xl font-bold text-slate-900">Choose a Membership</h2>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {tiers.map((tier) => {
+            const inCart = isInCart(tier.id);
+            const disabled = inCart || isOwnProfile;
+            return (
+              <div key={tier.id} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
+                <h3 className="text-lg font-bold text-slate-900">{tier.name}</h3>
+                <p className="mt-2 text-3xl font-bold text-purple-700">
+                  Rs. {Number(tier.price).toFixed(2)}
+                  <span className="text-sm font-normal text-slate-500">/month</span>
+                </p>
+                {tier.description && (
+                  <p className="mt-2 text-sm text-slate-600">{tier.description}</p>
+                )}
+
+                <ul className="mt-4 flex-1 space-y-2">
+                  {tier.benefits?.map((benefit, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-sm text-slate-700">
+                      <span className="text-green-500">✓</span>
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
+
+                <button
+                  onClick={() =>
+                    addToCart({
+                      id: tier.id,
+                      name: tier.name,
+                      price: Number(tier.price),
+                      creatorName: creator.displayName,
+                      creatorId: creator.id,
+                    })
+                  }
+                  disabled={disabled}
+                  className="mt-6 w-full rounded-xl bg-purple-700 px-4 py-3 font-semibold text-white hover:bg-purple-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isOwnProfile ? "Your Own Tier" : inCart ? "Added to Cart" : "Add to Cart"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {tiers.length === 0 && (
+          <p className="text-center text-slate-500 py-12">No membership tiers available yet.</p>
+        )}
+      </div>
     </div>
   );
 }

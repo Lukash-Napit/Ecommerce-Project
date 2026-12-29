@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 import { apiFetch } from "../lib/api";
 
 interface Creator {
@@ -23,13 +24,12 @@ interface Tier {
 export default function MembershipPage() {
   const { username } = useParams<{ username: string }>();
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { addToCart, isInCart } = useCart();
   const [creator, setCreator] = useState<Creator | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pendingTierId, setPendingTierId] = useState("");
   const [error, setError] = useState("");
+  const [cartMessage, setCartMessage] = useState("");
 
   useEffect(() => {
     async function loadData() {
@@ -65,23 +65,9 @@ export default function MembershipPage() {
 
   const isOwnProfile = user?.id === creator.userId;
 
-  const beginPayment = async (tierId: string) => {
-    if (!user) {
-      navigate("/login", { state: { from: location } });
-      return;
-    }
-    setPendingTierId(tierId);
-    setError("");
-    try {
-      const result = await apiFetch<{ paymentUrl: string }>("/payments/initialize", {
-        method: "POST",
-        body: JSON.stringify({ tierId }),
-      });
-      window.location.assign(result.paymentUrl);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start payment");
-      setPendingTierId("");
-    }
+  const addTier = (tier: Tier) => {
+    addToCart({ id: tier.id, name: tier.name, price: Number(tier.price), creatorName: creator.name, creatorId: creator.id });
+    setCartMessage(`${tier.name} membership ${isInCart(tier.id) ? "is already" : "added"} in your cart.`);
   };
 
   return (
@@ -105,10 +91,11 @@ export default function MembershipPage() {
         <h2 className="mb-6 text-xl font-bold text-slate-900">Choose a Membership</h2>
         <p className="mb-5 text-sm text-slate-600">One-time payment. Membership access lasts one month and does not renew automatically.</p>
         {error ? <p role="alert" className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p> : null}
+        {cartMessage ? <p role="status" className="mb-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">{cartMessage} <Link to="/cart" className="font-semibold underline">View cart</Link></p> : null}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => {
-            const busy = Boolean(pendingTierId);
-            const disabled = busy || isOwnProfile;
+            const inCart = isInCart(tier.id);
+            const disabled = isOwnProfile;
             return (
               <div key={tier.id} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
                 <h3 className="text-lg font-bold text-slate-900">{tier.name}</h3>
@@ -130,11 +117,11 @@ export default function MembershipPage() {
                 </ul>
 
                 <button
-                  onClick={() => void beginPayment(tier.id)}
+                  onClick={() => addTier(tier)}
                   disabled={disabled}
                   className="mt-6 w-full rounded-xl bg-purple-700 px-4 py-3 font-semibold text-white hover:bg-purple-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors"
                 >
-                  {isOwnProfile ? "Your Own Tier" : pendingTierId === tier.id ? "Opening Khalti…" : "Continue to Khalti"}
+                  {isOwnProfile ? "Your Own Tier" : inCart ? "Added to Cart" : "Add to Cart"}
                 </button>
               </div>
             );

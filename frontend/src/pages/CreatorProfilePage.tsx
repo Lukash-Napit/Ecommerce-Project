@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api";
+import { useCart } from "../context/CartContext";
 
 interface Tier {
   id: string;
@@ -36,9 +37,11 @@ interface CreatorData {
 
 export default function CreatorProfilePage() {
   const { username } = useParams();
+  const { addToCart, isInCart } = useCart();
   const [creator, setCreator] = useState<CreatorData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cartMessage, setCartMessage] = useState("");
 
   useEffect(() => {
     if (!username) return;
@@ -112,6 +115,7 @@ export default function CreatorProfilePage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="text-lg font-bold text-slate-950">Membership Tiers</h2>
+          {cartMessage ? <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{cartMessage} <Link to="/cart" className="font-semibold underline">View cart</Link></p> : null}
           {creator.isSubscribed ? (
             <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
               You are an active supporter of {creator.name}.
@@ -131,12 +135,16 @@ export default function CreatorProfilePage() {
                     <li key={idx}>✓ {b}</li>
                   ))}
                 </ul>
-                <Link
-                  to={`/creator/${creator.username}/membership?tier=${tier.id}`}
-                  className="mt-3 block rounded-xl bg-purple-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-purple-700"
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart({ id: tier.id, name: tier.name, price: Number(tier.price), creatorName: creator.name, creatorId: creator.id });
+                    setCartMessage(`${tier.name} membership ${isInCart(tier.id) ? "is already" : "added"} in your cart.`);
+                  }}
+                  className="mt-3 block w-full rounded-xl bg-purple-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-purple-700"
                 >
-                  Join {tier.name}
-                </Link>
+                  {isInCart(tier.id) ? "Added to Cart" : "Add to Cart"}
+                </button>
               </div>
             ))}
           </div>

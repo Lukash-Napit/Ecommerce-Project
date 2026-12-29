@@ -52,6 +52,9 @@ model CreatorProfile {
   location    String?
   website     String?
   avatarUrl   String?
+  profileImage String?
+  coverImage   String?
+  socialLinks  Json?
   followers   Int           @default(0)
   status      CreatorStatus @default(Pending)
   createdAt   DateTime      @default(now())
@@ -79,6 +82,7 @@ model MembershipTier {
 
   creator       CreatorProfile @relation(fields: [creatorId], references: [id])
   subscriptions Subscription[]
+  payments      Payment[]
 
   @@unique([creatorId, name])
   @@index([creatorId, isActive])
@@ -153,29 +157,56 @@ model Subscription {
   tierId    String
   status    SubscriptionStatus @default(Active)
   createdAt DateTime           @default(now())
+  startsAt  DateTime?
+  expiresAt DateTime?
+  paymentId String?            @unique
 
   user User           @relation(fields: [userId], references: [id])
   tier MembershipTier @relation(fields: [tierId], references: [id])
+  payment Payment?    @relation(fields: [paymentId], references: [id])
 }
 
 enum PaymentStatus {
   Successful
   Pending
   Failed
+  Cancelled
+  Expired
+  Refunded
+}
+
+enum PaymentProvider {
+  Legacy
+  KHALTI
 }
 
 model Payment {
-  id          String        @id @default(cuid())
-  userId      String
-  creatorId   String
-  grossAmount Float
-  platformFee Float
-  netAmount   Float
-  status      PaymentStatus @default(Pending)
-  createdAt   DateTime      @default(now())
+  id              String          @id @default(cuid())
+  userId          String
+  creatorId       String
+  tierId          String?
+  provider        PaymentProvider @default(Legacy)
+  pidx            String?         @unique
+  purchaseOrderId String?         @unique
+  amount          Decimal         @db.Decimal(10, 2)
+  amountPaisa     Int
+  grossAmount     Float
+  platformFee     Float
+  netAmount       Float
+  status          PaymentStatus   @default(Pending)
+  transactionId   String?
+  completedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @default(now()) @updatedAt
 
   user    User           @relation(fields: [userId], references: [id])
   creator CreatorProfile @relation(fields: [creatorId], references: [id])
+  tier    MembershipTier? @relation(fields: [tierId], references: [id])
+  subscription Subscription?
+
+  @@index([userId, createdAt])
+  @@index([creatorId, createdAt])
+  @@index([tierId])
 }
 
 model Category {

@@ -1,10 +1,14 @@
 import { Router } from "express";
-import { z } from "zod";
 import { db } from "../lib/prisma";
-import { getSettings, round2, toISO } from "../lib/helpers";
+import { toISO } from "../lib/helpers";
 import { HttpError, wrap } from "../lib/http";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireSupporter } from "../middlewares/auth";
+import { z } from "zod";
 import { validate } from "../middlewares/validate";
+import {
+  initializeMembershipPayment,
+  verifyMembershipPayment,
+} from "../services/payment.service";
 
 const router = Router();
 
@@ -20,52 +24,7 @@ router.post(
   requireAuth,
   validate(subscribeSchema),
   wrap(async (req, res) => {
-    const userId = (req as any).auth.userId;
-    const { creatorId, tierId } = req.body;
-
-    const tier = await db.orm.public.MembershipTier.where({ id: tierId }).first();
-    if (!tier || tier.creatorId !== creatorId) {
-      throw new HttpError(404, "Membership tier not found");
-    }
-
-    const existingSubs = await db.orm.public.Subscription.where({
-      userId,
-    }).all();
-
-    const alreadyActive = existingSubs.some((s: any) => {
-      return s.status === "Active" && s.tierId === tierId;
-    });
-
-    if (alreadyActive) {
-      throw new HttpError(409, "You are already an active member of this tier");
-    }
-    if (!tier.isActive) {
-      return res.status(409).json({ message: "This membership tier is inactive" });
-    }
-
-    const settings = await getSettings();
-    const platformFee = round2(
-      tier.price * (settings.platformFeePercent / 100)
-    );
-    const totalCharged = round2(tier.price + platformFee);
-    const creatorNet = round2(tier.price);
-
-    const subscription = await db.orm.public.Subscription.create({
-      userId,
-      tierId,
-      status: "Active",
-    });
-
-    const payment = await db.orm.public.Payment.create({
-      userId,
-      creatorId,
-      grossAmount: totalCharged,
-      platformFee,
-      netAmount: creatorNet,
-      status: "Successful",
-    });
-
-    res.status(201).json({ subscription, payment });
+    throw new HttpError(410, "Direct subscription is disabled. Use /api/payments/initialize.");
   })
 );
 
@@ -88,6 +47,8 @@ router.get(
     const result = subscriptions
       .map((sub: any) => {
         const tier: any = tierById.get(sub.tierId);
+        const expiresAt = sub.expiresAt ? toISO(sub.expiresAt) : null;
+        const expired = expiresAt !== null && new Date(expiresAt).getTime() <= Date.now();
         const creator: any = tier ? creatorById.get(tier.creatorId) : null;
         const creatorUser: any = creator
           ? userById.get(creator.userId)
@@ -95,8 +56,10 @@ router.get(
 
         return {
           id: sub.id,
-          status: sub.status,
+          status: sub.status === "Active" && expired ? "Expired" : sub.status,
           joinedAt: toISO(sub.createdAt),
+          startsAt: sub.startsAt ? toISO(sub.startsAt) : null,
+          expiresAt,
           tier: tier
             ? {
                 id: tier.id,
@@ -127,41 +90,67 @@ router.get(
 
 export const paymentRouter = Router();
 
-paymentRouter.get(
-  "/me",
-  requireAuth,
-  wrap(async (req, res) => {
+const listMyPayments = wrap(
+  async (req, res) => {
     const userId = (req as any).auth.userId;
     const payments = await db.orm.public.Payment.where({ userId }).all();
     const creators = await db.orm.public.CreatorProfile.all();
     const users = await db.orm.public.User.all();
+    const tiers = await db.orm.public.MembershipTier.all();
 
     const creatorById = new Map(creators.map((c: any) => [c.id, c]));
     const userById = new Map(users.map((u: any) => [u.id, u]));
+    const tierById = new Map(tiers.map((t: any) => [t.id, t]));
 
     res.json(
       payments
-        .sort(
-          (a: any, b: any) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        )
+        .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .map((p: any) => {
-          const c: any = creatorById.get(p.creatorId);
-          const cu: any = c ? userById.get(c.userId) : null;
-
+          const creator: any = creatorById.get(p.creatorId);
+          const creatorUser: any = creator ? userById.get(creator.userId) : null;
+          const tier: any = p.tierId ? tierById.get(p.tierId) : null;
           return {
             id: p.id,
-            creatorName: c?.displayName ?? "Creator",
-            creatorUsername: cu?.username ?? "",
+            creatorName: creator?.displayName ?? "Creator",
+            creatorUsername: creatorUser?.username ?? "",
+            tierName: tier?.name ?? null,
             grossAmount: p.grossAmount,
             platformFee: p.platformFee,
             netAmount: p.netAmount,
+            amount: String(p.amount),
             status: p.status,
+            provider: p.provider,
             date: toISO(p.createdAt),
+            completedAt: p.completedAt ? toISO(p.completedAt) : null,
           };
         })
     );
+  }
+);
+
+paymentRouter.post(
+  "/initialize",
+  requireAuth,
+  requireSupporter,
+  validate(z.object({ body: z.object({ tierId: z.string().min(1) }).strict() })),
+  wrap(async (req, res) => {
+    const result = await initializeMembershipPayment((req as any).auth.userId, req.body.tierId);
+    res.status(201).json(result);
   })
 );
+
+paymentRouter.get(
+  "/verify",
+  requireAuth,
+  requireSupporter,
+  validate(z.object({ query: z.object({ pidx: z.string().min(1) }) })),
+  wrap(async (req, res) => {
+    const result = await verifyMembershipPayment((req as any).auth.userId, String(req.query.pidx));
+    res.json(result);
+  })
+);
+
+paymentRouter.get("/me", requireAuth, requireSupporter, listMyPayments);
+paymentRouter.get("/my-payments", requireAuth, requireSupporter, listMyPayments);
 
 export default router;

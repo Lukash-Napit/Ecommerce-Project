@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useCart } from "../context/CartContext";
+import { apiFetch } from "../lib/api";
 
 interface Creator {
   id: string;
-  displayName: string;
+  userId: string;
+  name: string;
   username: string;
   bio: string;
   avatarUrl: string;
@@ -21,33 +22,25 @@ interface Tier {
 
 export default function MembershipPage() {
   const { username } = useParams<{ username: string }>();
-  const { token, user } = useAuth();
-  const { addToCart, isInCart } = useCart();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [creator, setCreator] = useState<Creator | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingTierId, setPendingTierId] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function loadData() {
       try {
-        const creatorRes = await fetch(`http://localhost:5000/api/creators/${username}`);
-        if (!creatorRes.ok) {
-          console.error("Creator fetch failed:", creatorRes.status);
-          setLoading(false);
-          return;
-        }
-        const creatorData = await creatorRes.json();
-        const creatorObj = creatorData.data || creatorData;
+        const creatorObj = await apiFetch<Creator>(`/creators/${username}`);
         setCreator(creatorObj);
 
-        const tiersRes = await fetch(`http://localhost:5000/api/creators/${creatorObj.id}/tiers`);
-        if (tiersRes.ok) {
-          const tiersData = await tiersRes.json();
-          const tiersList = tiersData.data || tiersData;
-          setTiers(Array.isArray(tiersList) ? tiersList : []);
-        }
+        const tiersData = await apiFetch<{ data: Tier[] }>(`/creators/${creatorObj.id}/tiers`);
+        setTiers(Array.isArray(tiersData.data) ? tiersData.data : []);
       } catch (err) {
-        console.error("Failed to load membership page:", err);
+        setError(err instanceof Error ? err.message : "Could not load memberships");
       } finally {
         setLoading(false);
       }
@@ -70,7 +63,26 @@ export default function MembershipPage() {
     );
   }
 
-  const isOwnProfile = user?.id === creator.id;
+  const isOwnProfile = user?.id === creator.userId;
+
+  const beginPayment = async (tierId: string) => {
+    if (!user) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+    setPendingTierId(tierId);
+    setError("");
+    try {
+      const result = await apiFetch<{ paymentUrl: string }>("/payments/initialize", {
+        method: "POST",
+        body: JSON.stringify({ tierId }),
+      });
+      window.location.assign(result.paymentUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start payment");
+      setPendingTierId("");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 py-12">
@@ -79,11 +91,11 @@ export default function MembershipPage() {
         <div className="mb-8 flex items-center gap-4 rounded-2xl bg-white p-6 shadow-sm">
           <img
             src={creator.avatarUrl || "/avatars/avatar-1.png"}
-            alt={creator.displayName}
+            alt={creator.name}
             className="h-16 w-16 rounded-full object-cover"
           />
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{creator.displayName}</h1>
+            <h1 className="text-2xl font-bold text-slate-900">{creator.name}</h1>
             <p className="text-slate-500">@{creator.username}</p>
             <p className="mt-1 text-sm text-slate-600">{creator.bio}</p>
           </div>
@@ -91,16 +103,18 @@ export default function MembershipPage() {
 
         {/* Tiers Grid */}
         <h2 className="mb-6 text-xl font-bold text-slate-900">Choose a Membership</h2>
+        <p className="mb-5 text-sm text-slate-600">One-time payment. Membership access lasts one month and does not renew automatically.</p>
+        {error ? <p role="alert" className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p> : null}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => {
-            const inCart = isInCart(tier.id);
-            const disabled = inCart || isOwnProfile;
+            const busy = Boolean(pendingTierId);
+            const disabled = busy || isOwnProfile;
             return (
               <div key={tier.id} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
                 <h3 className="text-lg font-bold text-slate-900">{tier.name}</h3>
                 <p className="mt-2 text-3xl font-bold text-purple-700">
                   Rs. {Number(tier.price).toFixed(2)}
-                  <span className="text-sm font-normal text-slate-500">/month</span>
+                  <span className="text-sm font-normal text-slate-500">/ one month</span>
                 </p>
                 {tier.description && (
                   <p className="mt-2 text-sm text-slate-600">{tier.description}</p>
@@ -116,19 +130,11 @@ export default function MembershipPage() {
                 </ul>
 
                 <button
-                  onClick={() =>
-                    addToCart({
-                      id: tier.id,
-                      name: tier.name,
-                      price: Number(tier.price),
-                      creatorName: creator.displayName,
-                      creatorId: creator.id,
-                    })
-                  }
+                  onClick={() => void beginPayment(tier.id)}
                   disabled={disabled}
                   className="mt-6 w-full rounded-xl bg-purple-700 px-4 py-3 font-semibold text-white hover:bg-purple-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors"
                 >
-                  {isOwnProfile ? "Your Own Tier" : inCart ? "Added to Cart" : "Add to Cart"}
+                  {isOwnProfile ? "Your Own Tier" : pendingTierId === tier.id ? "Opening Khalti…" : "Continue to Khalti"}
                 </button>
               </div>
             );

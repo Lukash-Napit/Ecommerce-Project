@@ -36,9 +36,9 @@ The response is `{ "message": "Membership tier created successfully", "data": { 
 
 PUT accepts any non-empty subset of `name`, `description`, `price`, `billingInterval`, `benefits`, and `isActive`. Send `description: null` to clear it. `creatorId` and other unknown fields are rejected. Names are unique per creator. Prices must be finite, greater than zero, and have no more than two fractional digits. Benefit strings must be non-empty, with at most 25 benefits.
 
-DELETE deactivates the tier and reports the number of active subscriptions. The row is retained even when no active subscriptions exist, so cancelled subscription history and relations remain intact. Deactivated tiers are omitted from public lists and rejected by the subscription creation endpoint. A creator may reactivate a tier with PUT `{ "isActive": true }`.
+DELETE deactivates the tier and reports the number of active subscriptions. The row is retained even when no active subscriptions exist, so cancelled subscription history and relations remain intact. Deactivated tiers are omitted from public lists and rejected by Khalti payment initialization. A creator may reactivate a tier with PUT `{ "isActive": true }`.
 
-Changing a tier’s price affects later subscription creation only. The current subscription flow records a payment at subscription time; the tier update does not rewrite existing payment records. Recurring billing lifecycle behavior remains outside this module.
+Changing a tier’s price affects later Khalti payment initialization only; the server reads the current stored price. Existing payment records are not rewritten. Each successful one-time payment grants one month of membership access, with no automatic renewal.
 
 ## Errors
 

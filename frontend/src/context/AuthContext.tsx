@@ -23,6 +23,7 @@ export interface AuthUser {
 
 interface AuthContextValue {
   user: AuthUser | null;
+  token: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (payload: {
@@ -40,10 +41,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [token, setToken] = useState<string | null>(() => window.localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = window.localStorage.getItem(TOKEN_KEY);
     if (!token) {
       setLoading(false);
       return;
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((me: AuthUser) => setUser(me))
       .catch(() => {
         window.localStorage.removeItem(TOKEN_KEY);
+        setToken(null);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -73,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!res.ok) throw new Error("Invalid credentials");
     const data = (await res.json()) as { token: string; user: AuthUser };
     window.localStorage.setItem(TOKEN_KEY, data.token);
+    setToken(data.token);
     setUser(data.user);
     return data.user;
   };
@@ -93,17 +96,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!res.ok) throw new Error("Registration failed");
     const data = (await res.json()) as { token: string; user: AuthUser };
     window.localStorage.setItem(TOKEN_KEY, data.token);
+    setToken(data.token);
     setUser(data.user);
     return data.user;
   };
 
   const logout = () => {
     window.localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

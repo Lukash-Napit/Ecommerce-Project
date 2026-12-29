@@ -17,28 +17,42 @@ router.get(
       userId,
       status: "Active",
     }).all();
-
-    const subscribedTierIds = new Set(subscriptions.map((s: any) => s.tierId));
-
-    // Get tiers user has access to
     const tiers = await db.orm.public.MembershipTier.all();
-    const accessibleTierIds = new Set<string>();
-    tiers.forEach((t: any) => {
-      if (subscribedTierIds.has(t.id)) {
-        accessibleTierIds.add(t.id);
-      }
-    });
+    const now = Date.now();
+    const subscribedTierIds = new Set(
+      subscriptions
+        .filter((s: any) =>
+          (!s.startsAt || new Date(s.startsAt).getTime() <= now) &&
+          (!s.expiresAt || new Date(s.expiresAt).getTime() > now)
+        )
+        .map((s: any) => s.tierId)
+    );
+    const tierById = new Map(tiers.map((tier: any) => [tier.id, tier]));
+
+    const accessRank: Record<string, number> = {
+      Everyone: 0,
+      Basic: 1,
+      Pro: 2,
+      Premium: 3,
+    };
+    const membershipRank = (name: string) => {
+      const normalized = name.toLowerCase();
+      if (normalized.includes("premium")) return 3;
+      if (normalized.includes("pro")) return 2;
+      if (normalized.includes("basic")) return 1;
+      return 0;
+    };
 
     // Get all published posts
     const posts = await db.orm.public.Post.where({ status: "Published" }).all();
 
-    // Filter: public posts OR posts matching user's tier access
     const feedPosts = posts.filter((p: any) => {
-      if (p.access === "Everyone") return true;
-      if (p.access === "Basic" && accessibleTierIds.has("basic")) return true;
-      if (p.access === "Pro" && accessibleTierIds.has("pro")) return true;
-      if (p.access === "Premium" && accessibleTierIds.has("premium")) return true;
-      return false;
+      const requiredRank = accessRank[p.access] ?? 0;
+      if (requiredRank === 0) return true;
+      return [...subscribedTierIds].some((tierId) => {
+        const tier: any = tierById.get(tierId);
+        return tier?.creatorId === p.creatorId && membershipRank(tier.name) >= requiredRank;
+      });
     });
 
     // Sort by recency (simple recommendation)

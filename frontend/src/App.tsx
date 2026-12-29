@@ -16,6 +16,7 @@ import CreatorProfilePage from "./pages/CreatorProfilePage";
 import MembershipPage from "./pages/MembershipPage";
 import MyMembershipsPage from "./pages/MyMembershipsPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
+import PaymentResultPage from "./pages/PaymentResultPage";
 import SupporterDashboard from "./pages/SupporterDashboard";
 import Login from "./components/Login";
 import SignUp from "./components/SignUp";
@@ -111,6 +112,14 @@ function AppShell() {
           element={
             <ProtectedRoute role="SUPPORTER">
               <PaymentHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payment/result"
+          element={
+            <ProtectedRoute role="SUPPORTER">
+              <PaymentResultPage />
             </ProtectedRoute>
           }
         />

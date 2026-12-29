@@ -13,12 +13,11 @@ import {
   getPublicTiers,
   updateTier,
 } from "../controllers/membership-tier.controller";
-import { requireAuth, requireCreator } from "../middlewares/auth";
+import { requireAuth, requireCreator, readAuth } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { createTierSchema, updateTierSchema } from "../validators/membership-tier.validation";
 import { db } from "../lib/prisma";
 import { HttpError, wrap } from "../lib/http";
-import { requireAuth, readAuth } from "../middlewares/auth";
 
 const router = Router();
 
@@ -94,9 +93,14 @@ router.get(
 );
 
 router.get(
+  "/:creatorId/tiers",
+  getPublicTiers
+);
+
+router.get(
   "/:username",
   wrap(async (req, res) => {
-    const { username } = req.params;
+    const username = String(req.params.username);
 
     const user = await db.orm.public.User.where({ username }).first();
     if (!user) throw new HttpError(404, "Creator not found");
@@ -137,7 +141,12 @@ router.get(
         userId: auth.userId,
       }).all();
 
-      const activeSubs = subs.filter((s: any) => s.status === "Active");
+      const now = Date.now();
+      const activeSubs = subs.filter((s: any) =>
+        s.status === "Active" &&
+        (!s.startsAt || new Date(s.startsAt).getTime() <= now) &&
+        (!s.expiresAt || new Date(s.expiresAt).getTime() > now)
+      );
       const tierIds = new Set(activeSubs.map((s: any) => s.tierId));
       const myTiers = activeTiers.filter((t: any) => tierIds.has(t.id));
 
@@ -201,7 +210,7 @@ router.post(
   requireAuth,
   wrap(async (req, res) => {
     const auth = (req as any).auth;
-    const { username } = req.params;
+    const username = String(req.params.username);
 
     const user = await db.orm.public.User.where({ username }).first();
     if (!user) throw new HttpError(404, "Creator not found");
@@ -244,7 +253,7 @@ router.delete(
   requireAuth,
   wrap(async (req, res) => {
     const auth = (req as any).auth;
-    const { username } = req.params;
+    const username = String(req.params.username);
 
     const user = await db.orm.public.User.where({ username }).first();
     if (!user) throw new HttpError(404, "Creator not found");
@@ -260,7 +269,7 @@ router.delete(
     }).first();
 
     if (existing) {
-      await db.orm.public.Follow.delete({ where: { id: existing.id } });
+      await db.orm.public.Follow.where({ id: existing.id }).deleteFirst();
 
       await db.orm.public.CreatorProfile.upsert({
         conflictOn: ["id"],

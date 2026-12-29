@@ -1,4 +1,5 @@
 import { Router } from "express";
+import BigNumber from "bignumber.js";
 import { z } from "zod";
 import { db } from "../lib/prisma";
 import { round2, toISO } from "../lib/helpers";
@@ -23,7 +24,9 @@ const postSchema = z.object({
     title: z.string().min(2),
     excerpt: z.string().optional(),
     content: z.string().min(1),
-    mediaUrl: z.string().optional(),
+    // The create form sends null when no image was selected. Accept that as
+    // an empty media URL so the payload matches the nullable database column.
+    mediaUrl: z.string().nullable().optional(),
     access: z.enum(["Everyone", "Basic", "Pro", "Premium"]).default("Everyone"),
     status: z.enum(["Draft", "Published"]).default("Published"),
   }),
@@ -182,7 +185,7 @@ router.get(
   wrap(async (req, res) => {
     const userId = (req as any).auth.userId;
     const creator = await getMyCreator(userId);
-    const post = await db.orm.public.Post.where({ id: req.params.id }).first();
+    const post = await db.orm.public.Post.where({ id: String(req.params.id) }).first();
 
     if (!post || post.creatorId !== creator.id) {
       throw new HttpError(404, "Post not found");
@@ -228,7 +231,7 @@ router.patch(
   wrap(async (req, res) => {
     const userId = (req as any).auth.userId;
     const creator = await getMyCreator(userId);
-    const post = await db.orm.public.Post.where({ id: req.params.id }).first();
+    const post = await db.orm.public.Post.where({ id: String(req.params.id) }).first();
 
     if (!post || post.creatorId !== creator.id) {
       throw new HttpError(404, "Post not found");
@@ -259,13 +262,13 @@ router.delete(
   wrap(async (req, res) => {
     const userId = (req as any).auth.userId;
     const creator = await getMyCreator(userId);
-    const post = await db.orm.public.Post.where({ id: req.params.id }).first();
+    const post = await db.orm.public.Post.where({ id: String(req.params.id) }).first();
 
     if (!post || post.creatorId !== creator.id) {
       throw new HttpError(404, "Post not found");
     }
 
-    await db.orm.public.Post.delete({ where: { id: req.params.id } });
+    await db.orm.public.Post.where({ id: String(req.params.id) }).deleteFirst();
     res.status(204).send();
   })
 );
@@ -302,7 +305,7 @@ router.post(
     const created = await db.orm.public.MembershipTier.create({
       creatorId: creator.id,
       name: name.trim(),
-      price: Number(price),
+      price: new BigNumber(Number(price)) as any,
       benefits: Array.isArray(benefits) ? benefits : [],
       isActive: true,
     });
@@ -317,7 +320,7 @@ router.patch(
     const userId = (req as any).auth.userId;
     const creator = await getMyCreator(userId);
     const tier = await db.orm.public.MembershipTier.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
 
     if (!tier || tier.creatorId !== creator.id) {
@@ -331,7 +334,7 @@ router.patch(
       create: tier,
       update: {
         ...(name !== undefined ? { name } : {}),
-        ...(price !== undefined ? { price: Number(price) } : {}),
+        ...(price !== undefined ? { price: new BigNumber(Number(price)) as any } : {}),
         ...(benefits !== undefined ? { benefits } : {}),
         ...(isActive !== undefined ? { isActive } : {}),
       },
@@ -347,14 +350,17 @@ router.delete(
     const userId = (req as any).auth.userId;
     const creator = await getMyCreator(userId);
     const tier = await db.orm.public.MembershipTier.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
 
     if (!tier || tier.creatorId !== creator.id) {
       throw new HttpError(404, "Tier not found");
     }
 
-    await db.orm.public.MembershipTier.delete({ where: { id: req.params.id } });
+    await db.orm.public.MembershipTier.where({ id: String(req.params.id) }).updateFirst({
+      isActive: false,
+      updatedAt: new Date(),
+    });
     res.status(204).send();
   })
 );

@@ -245,37 +245,6 @@ async function main() {
     }
   }
 
-  const aarav = await db.orm.public.CreatorProfile.where({
-    displayName: "Aarav Creates",
-  }).first();
-
-  const existingPayments = await db.orm.public.Payment.all();
-
-  if (aarav && existingPayments.length === 0) {
-    const proTier = await db.orm.public.MembershipTier.where({
-      creatorId: aarav.id,
-      name: "Pro",
-    }).first();
-
-    if (proTier) {
-      await db.orm.public.Subscription.create({
-        userId: supporter.id,
-        tierId: proTier.id,
-        status: "Active",
-      });
-
-      const platformFee = Math.round(proTier.price * 0.05 * 100) / 100;
-      await db.orm.public.Payment.create({
-        userId: supporter.id,
-        creatorId: aarav.id,
-        grossAmount: Math.round((proTier.price + platformFee) * 100) / 100,
-        platformFee,
-        netAmount: proTier.price,
-        status: "Successful",
-      });
-    }
-  }
-
   const existingReports = await db.orm.public.Report.all();
   if (existingReports.length === 0) {
     const posts = await db.orm.public.Post.all();

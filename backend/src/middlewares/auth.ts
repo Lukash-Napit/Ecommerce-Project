@@ -55,3 +55,15 @@ export const requireCreator = (
   }
   next();
 };
+
+export const requireSupporter = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  const auth = (req as any).auth as AuthPayload | undefined;
+  if (!auth || auth.role !== "SUPPORTER") {
+    return res.status(403).json({ message: "Supporter access required" });
+  }
+  next();
+};

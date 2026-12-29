@@ -1,8 +1,0 @@
-# Session pooler (port 5432) — used for migrations AND application queries locally
-DATABASE_URL=postgresql://postgres.whzqdjkpmvkfdaexvzed:9xzCMIYv7YYTVKgt@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
-
-# Same string for CLI operations in Prisma 8
-DIRECT_URL=postgresql://postgres.whzqdjkpmvkfdaexvzed:9xzCMIYv7YYTVKgt@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
-
-JWT_SECRET="craftfund_super_secret_jwt_key_change_this_to_anything_long_123456"
-PORT=5000

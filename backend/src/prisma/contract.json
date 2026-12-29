@@ -211,6 +211,20 @@
                   "kind": "scalar"
                 }
               },
+              "profileImage": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "socialLinks": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -232,6 +246,13 @@
                 }
               },
               "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "username": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
@@ -368,6 +389,12 @@
                 "location": {
                   "column": "location"
                 },
+                "profileImage": {
+                  "column": "profileImage"
+                },
+                "socialLinks": {
+                  "column": "socialLinks"
+                },
                 "status": {
                   "column": "status"
                 },
@@ -376,6 +403,9 @@
                 },
                 "userId": {
                   "column": "userId"
+                },
+                "username": {
+                  "column": "username"
                 },
                 "website": {
                   "column": "website"
@@ -575,6 +605,21 @@
                 },
                 "to": {
                   "model": "CreatorProfile",
+                  "namespace": "public"
+                }
+              },
+              "payments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "tierId"
+                  ]
+                },
+                "to": {
+                  "model": "Payment",
                   "namespace": "public"
                 }
               },
@@ -903,6 +948,34 @@
           },
           "Payment": {
             "fields": {
+              "amount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "amountPaisa": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "completedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -941,10 +1014,34 @@
                   "kind": "scalar"
                 }
               },
+              "pidx": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "platformFee": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "provider": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "PaymentProvider"
+                  }
+                }
+              },
+              "purchaseOrderId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -955,6 +1052,30 @@
                   "kind": "scalar",
                   "typeParams": {
                     "typeName": "PaymentStatus"
+                  }
+                }
+              },
+              "tierId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "transactionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
                   }
                 }
               },
@@ -983,6 +1104,38 @@
                   "namespace": "public"
                 }
               },
+              "subscription": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paymentId"
+                  ]
+                },
+                "to": {
+                  "model": "Subscription",
+                  "namespace": "public"
+                }
+              },
+              "tier": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "tierId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "MembershipTier",
+                  "namespace": "public"
+                }
+              },
               "user": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -1002,6 +1155,15 @@
             },
             "storage": {
               "fields": {
+                "amount": {
+                  "column": "amount"
+                },
+                "amountPaisa": {
+                  "column": "amountPaisa"
+                },
+                "completedAt": {
+                  "column": "completedAt"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -1017,11 +1179,29 @@
                 "netAmount": {
                   "column": "netAmount"
                 },
+                "pidx": {
+                  "column": "pidx"
+                },
                 "platformFee": {
                   "column": "platformFee"
                 },
+                "provider": {
+                  "column": "provider"
+                },
+                "purchaseOrderId": {
+                  "column": "purchaseOrderId"
+                },
                 "status": {
                   "column": "status"
+                },
+                "tierId": {
+                  "column": "tierId"
+                },
+                "transactionId": {
+                  "column": "transactionId"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
                 },
                 "userId": {
                   "column": "userId"
@@ -1569,11 +1749,38 @@
                   }
                 }
               },
+              "expiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "paymentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "startsAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "status": {
@@ -1602,6 +1809,22 @@
               }
             },
             "relations": {
+              "payment": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "paymentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Payment",
+                  "namespace": "public"
+                }
+              },
               "tier": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -1640,8 +1863,17 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
                 "id": {
                   "column": "id"
+                },
+                "paymentId": {
+                  "column": "paymentId"
+                },
+                "startsAt": {
+                  "column": "startsAt"
                 },
                 "status": {
                   "column": "status"
@@ -1902,12 +2134,23 @@
               ],
               "typeName": "OrderStatus"
             },
+            "PaymentProvider": {
+              "kind": "postgres-enum",
+              "members": [
+                "Legacy",
+                "KHALTI"
+              ],
+              "typeName": "PaymentProvider"
+            },
             "PaymentStatus": {
               "kind": "postgres-enum",
               "members": [
                 "Successful",
                 "Pending",
-                "Failed"
+                "Failed",
+                "Cancelled",
+                "Expired",
+                "Refunded"
               ],
               "typeName": "PaymentStatus"
             },
@@ -2061,6 +2304,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "coverImage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamp-date@1",
                   "dataType": "pg/timestamp",
@@ -2097,6 +2345,16 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "profileImage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "socialLinks": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "status": {
                   "codecId": "pg/enum@1",
                   "dataType": "pg/enum",
@@ -2115,7 +2373,20 @@
                     "plane": "storage"
                   }
                 },
+                "updatedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "username": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
@@ -2155,6 +2426,13 @@
                     "userId"
                   ],
                   "name": "CreatorProfile_userId_key",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "username"
+                  ],
+                  "name": "CreatorProfile_username_key",
                   "unique": true
                 }
               ],
@@ -2263,10 +2541,45 @@
                   },
                   "nullable": true
                 },
+                "billingInterval": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "default": {
+                    "kind": "literal",
+                    "value": "MONTHLY"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "BillingInterval"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "BillingInterval",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "creatorId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "description": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/text@1",
@@ -2288,13 +2601,28 @@
                   "nullable": false
                 },
                 "price": {
-                  "codecId": "pg/float8@1",
-                  "dataType": "pg/float8",
-                  "nullable": false
+                  "codecId": "pg/numeric-bignumber@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "MembershipTier_creatorId_name_key"
+                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -2313,7 +2641,24 @@
                   }
                 }
               ],
-              "indexes": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "creatorId",
+                    "isActive"
+                  ],
+                  "name": "MembershipTier_creatorId_isActive_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "creatorId",
+                    "name"
+                  ],
+                  "name": "MembershipTier_creatorId_name_key",
+                  "unique": true
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -2402,16 +2747,6 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
-                "profileImage": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
-                "socialLinks": {
-                  "codecId": "pg/jsonb@1",
-                  "dataType": "pg/jsonb",
-                  "nullable": true
-                },
                 "status": {
                   "codecId": "pg/enum@1",
                   "dataType": "pg/enum",
@@ -2436,11 +2771,6 @@
                   "nullable": false
                 },
                 "userId": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false
-                },
-                "username": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
@@ -2508,9 +2838,6 @@
               },
               "foreignKeys": [
                 {
-                  "index": {
-                    "name": "MembershipTier_creatorId_name_key"
-                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -2557,6 +2884,28 @@
             },
             "Payment": {
               "columns": {
+                "amount": {
+                  "codecId": "pg/numeric-bignumber@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "amountPaisa": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "completedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "createdAt": {
                   "codecId": "pg/timestamp-date@1",
                   "dataType": "pg/timestamp",
@@ -2589,10 +2938,38 @@
                   "dataType": "pg/float8",
                   "nullable": false
                 },
+                "pidx": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "platformFee": {
                   "codecId": "pg/float8@1",
                   "dataType": "pg/float8",
                   "nullable": false
+                },
+                "provider": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "default": {
+                    "kind": "literal",
+                    "value": "Legacy"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "PaymentProvider"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PaymentProvider",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "purchaseOrderId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/enum@1",
@@ -2612,6 +2989,28 @@
                     "plane": "storage"
                   }
                 },
+                "tierId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "transactionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "userId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -2620,6 +3019,9 @@
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "Payment_creatorId_createdAt_idx"
+                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -2638,6 +3040,30 @@
                   }
                 },
                 {
+                  "index": {
+                    "name": "Payment_tierId_idx"
+                  },
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "tierId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Payment"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "MembershipTier"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Payment_userId_createdAt_idx"
+                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -2656,7 +3082,45 @@
                   }
                 }
               ],
-              "indexes": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "creatorId",
+                    "createdAt"
+                  ],
+                  "name": "Payment_creatorId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "pidx"
+                  ],
+                  "name": "Payment_pidx_key",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "purchaseOrderId"
+                  ],
+                  "name": "Payment_purchaseOrderId_key",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "tierId"
+                  ],
+                  "name": "Payment_tierId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "createdAt"
+                  ],
+                  "name": "Payment_userId_createdAt_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3104,10 +3568,31 @@
                     "precision": 3
                   }
                 },
+                "expiresAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "id": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "paymentId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "startsAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "status": {
                   "codecId": "pg/enum@1",
@@ -3139,6 +3624,27 @@
                 }
               },
               "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Subscription_paymentId_key"
+                  },
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "paymentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Subscription"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Payment"
+                  }
+                },
                 {
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
@@ -3176,7 +3682,15 @@
                   }
                 }
               ],
-              "indexes": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "paymentId"
+                  ],
+                  "name": "Subscription_paymentId_key",
+                  "unique": true
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3321,12 +3835,22 @@
                 "Delivered"
               ]
             },
+            "PaymentProvider": {
+              "kind": "valueSet",
+              "values": [
+                "Legacy",
+                "KHALTI"
+              ]
+            },
             "PaymentStatus": {
               "kind": "valueSet",
               "values": [
                 "Successful",
                 "Pending",
-                "Failed"
+                "Failed",
+                "Cancelled",
+                "Expired",
+                "Refunded"
               ]
             },
             "PostAccess": {
@@ -3391,10 +3915,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ee1e5e7396bcd65c86a65d8ba78f1a1d821310af1fe6afd25113604e24ce6f40"
+    "storageHash": "1954f9dac4718e9d5f1bd62f2e796aca0966c421ac4f5893aee9c162d2e65fc7"
   },
   "execution": {
-    "executionHash": "d0a2bc8f63ea4668c363623b53c0255e80c157ba7a7d32588a923fd224d15649",
+    "executionHash": "e6c13d43bae460f768b4cc97264e3f1e015aa56021022333a244f19c79c2f54c",
     "mutations": {
       "defaults": [
         {
@@ -3455,6 +3979,27 @@
               "precision": 3
             }
           },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "CreatorProfile",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
           "ref": {
             "entry": "Follow",
             "field": "createdAt",
@@ -3469,6 +4014,20 @@
           "ref": {
             "entry": "Follow",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "MembershipTier",
+            "field": "createdAt",
             "namespace": "public"
           }
         },
@@ -3587,6 +4146,27 @@
           "ref": {
             "entry": "Payment",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "Payment",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },

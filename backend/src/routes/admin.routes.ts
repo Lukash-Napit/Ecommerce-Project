@@ -198,7 +198,7 @@ router.patch(
     }
 
     const existing = await db.orm.public.User.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
     if (!existing) throw new HttpError(404, "User not found");
 
@@ -254,7 +254,7 @@ router.patch(
     }
 
     const existing = await db.orm.public.CreatorProfile.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
     if (!existing) throw new HttpError(404, "Creator not found");
 
@@ -315,7 +315,7 @@ router.patch(
     }
 
     const existing = await db.orm.public.Post.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
     if (!existing) throw new HttpError(404, "Post not found");
 
@@ -394,7 +394,7 @@ router.patch(
     }
 
     const existing = await db.orm.public.Category.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
     if (!existing) throw new HttpError(404, "Category not found");
 
@@ -411,7 +411,7 @@ router.patch(
 router.delete(
   "/categories/:id",
   wrap(async (req, res) => {
-    await db.orm.public.Category.delete({ where: { id: req.params.id } });
+    await db.orm.public.Category.where({ id: String(req.params.id) }).deleteFirst();
     res.status(204).send();
   })
 );
@@ -485,7 +485,7 @@ router.patch(
     }
 
     const existing = await db.orm.public.Report.where({
-      id: req.params.id,
+      id: String(req.params.id),
     }).first();
     if (!existing) throw new HttpError(404, "Report not found");
 

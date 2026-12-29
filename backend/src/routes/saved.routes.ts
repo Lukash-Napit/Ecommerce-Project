@@ -46,7 +46,7 @@ router.post(
   requireAuth,
   wrap(async (req, res) => {
     const userId = (req as any).auth.userId;
-    const { postId } = req.params;
+    const postId = String(req.params.postId);
 
     const post = await db.orm.public.Post.where({ id: postId }).first();
     if (!post || post.status !== "Published") {
@@ -70,7 +70,7 @@ router.delete(
   requireAuth,
   wrap(async (req, res) => {
     const userId = (req as any).auth.userId;
-    const { postId } = req.params;
+    const postId = String(req.params.postId);
 
     const existing = await db.orm.public.SavedPost.where({
       userId,
@@ -78,7 +78,7 @@ router.delete(
     }).first();
 
     if (existing) {
-      await db.orm.public.SavedPost.delete({ where: { id: existing.id } });
+      await db.orm.public.SavedPost.where({ id: existing.id }).deleteFirst();
     }
 
     res.status(204).send();

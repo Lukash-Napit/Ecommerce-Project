@@ -166,6 +166,13 @@
                   "kind": "scalar"
                 }
               },
+              "coverImage": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -211,6 +218,16 @@
                   "kind": "scalar",
                   "typeParams": {
                     "typeName": "CreatorStatus"
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
                   }
                 }
               },
@@ -333,6 +350,9 @@
                 "category": {
                   "column": "category"
                 },
+                "coverImage": {
+                  "column": "coverImage"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -350,6 +370,9 @@
                 },
                 "status": {
                   "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
                 },
                 "userId": {
                   "column": "userId"
@@ -461,8 +484,35 @@
                   "kind": "scalar"
                 }
               },
+              "billingInterval": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "BillingInterval"
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "creatorId": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "description": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -492,8 +542,22 @@
               "price": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/float8@1",
-                  "kind": "scalar"
+                  "codecId": "pg/numeric-bignumber@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               }
             },
@@ -535,8 +599,17 @@
                 "benefits": {
                   "column": "benefits"
                 },
+                "billingInterval": {
+                  "column": "billingInterval"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
                 "creatorId": {
                   "column": "creatorId"
+                },
+                "description": {
+                  "column": "description"
                 },
                 "id": {
                   "column": "id"
@@ -549,6 +622,9 @@
                 },
                 "price": {
                   "column": "price"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
                 }
               },
               "namespaceId": "public",
@@ -1792,6 +1868,13 @@
       "public": {
         "entries": {
           "native_enum": {
+            "BillingInterval": {
+              "kind": "postgres-enum",
+              "members": [
+                "MONTHLY"
+              ],
+              "typeName": "BillingInterval"
+            },
             "CreatorStatus": {
               "kind": "postgres-enum",
               "members": [
@@ -2319,6 +2402,16 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "profileImage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "socialLinks": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "status": {
                   "codecId": "pg/enum@1",
                   "dataType": "pg/enum",
@@ -2343,6 +2436,11 @@
                   "nullable": false
                 },
                 "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "username": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
@@ -2410,6 +2508,9 @@
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "MembershipTier_creatorId_name_key"
+                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -3190,6 +3291,12 @@
             }
           },
           "valueSet": {
+            "BillingInterval": {
+              "kind": "valueSet",
+              "values": [
+                "MONTHLY"
+              ]
+            },
             "CreatorStatus": {
               "kind": "valueSet",
               "values": [
@@ -3373,6 +3480,27 @@
           "ref": {
             "entry": "MembershipTier",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "MembershipTier",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },

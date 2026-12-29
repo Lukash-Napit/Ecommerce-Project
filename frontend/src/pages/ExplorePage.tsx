@@ -94,13 +94,11 @@ export default function ExplorePage() {
               className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
             >
               <img
-                src={
-                  creator.avatarUrl ||
-                  `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name)}`
-                }
-                alt={creator.name}
-                className="h-16 w-16 rounded-full object-cover"
-              />
+  src={creator.avatarUrl || "/avatars/avatar-1.png"}
+  alt={creator.name}
+  onError={(e) => { (e.target as HTMLImageElement).src = "/avatars/avatar-1.png"; }}
+  className="h-16 w-16 rounded-full object-cover"
+/>
               <h3 className="mt-4 text-lg font-bold text-slate-950">
                 {creator.name}
               </h3>

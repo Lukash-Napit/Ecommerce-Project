@@ -9,6 +9,7 @@ import {
   initializeMembershipPayment,
   verifyMembershipPayment,
 } from "../services/payment.service";
+import { stockAvatar } from "../lib/helpers";
 
 const router = Router();
 
@@ -72,8 +73,7 @@ router.get(
                 id: creator.id,
                 name: creator.displayName,
                 username: creatorUser?.username ?? "",
-                avatarUrl:
-                  creator.avatarUrl ?? creatorUser?.avatarUrl ?? "",
+                avatarUrl: stockAvatar(creator.avatarUrl ?? creatorUser?.avatarUrl, creator.id),
                 category: creator.category,
               }
             : null,

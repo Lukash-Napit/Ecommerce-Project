@@ -6,6 +6,7 @@ import { round2, toISO } from "../lib/helpers";
 import { HttpError, wrap } from "../lib/http";
 import { requireAuth, requireCreator } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
+import { stockAvatar } from "../lib/helpers";
 
 const router = Router();
 
@@ -118,7 +119,7 @@ router.get(
       bio: creator.bio ?? "",
       location: creator.location ?? "",
       website: creator.website ?? "",
-      avatarUrl: creator.avatarUrl ?? user?.avatarUrl ?? "",
+      avatarUrl: stockAvatar(creator.avatarUrl ?? user?.avatarUrl, creator.id),
       username: user?.username ?? "",
       status: creator.status,
     });

@@ -19,6 +19,8 @@ import { createTierSchema, updateTierSchema } from "../validators/membership-tie
 import { db } from "../lib/prisma";
 import { HttpError, wrap } from "../lib/http";
 
+import { stockAvatar } from "../lib/helpers";
+
 const router = Router();
 
 const accessRank: Record<string, number> = {
@@ -65,7 +67,7 @@ router.get(
           bio: c.bio ?? "",
           location: c.location ?? "",
           website: c.website ?? "",
-          avatarUrl: c.avatarUrl ?? u?.avatarUrl ?? "",
+          avatarUrl: stockAvatar(c.avatarUrl ?? u?.avatarUrl, c.id),
           followers: c.followers,
           status: c.status,
           startingPrice: cTiers[0]?.price ?? 0,
@@ -194,7 +196,7 @@ router.get(
       bio: creator.bio ?? "",
       location: creator.location ?? "",
       website: creator.website ?? "",
-      avatarUrl: creator.avatarUrl ?? user.avatarUrl ?? "",
+      avatarUrl: stockAvatar(creator.avatarUrl ?? user.avatarUrl, creator.id),
       followers: creator.followers,
       status: creator.status,
       isSubscribed,

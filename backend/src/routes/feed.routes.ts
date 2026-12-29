@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "../lib/prisma";
 import { requireAuth } from "../middlewares/auth";
 import { HttpError, wrap } from "../lib/http";
+import { stockAvatar } from "../lib/helpers";
 
 const router = Router();
 
@@ -74,7 +75,7 @@ router.get(
         mediaUrl: p.mediaUrl,
         access: p.access,
         creatorName: creator?.displayName || "Unknown",
-        creatorAvatar: creator?.avatarUrl || "",
+        creatorAvatar: stockAvatar(creator?.avatarUrl, creator?.id),
         createdAt: p.createdAt,
       };
     });

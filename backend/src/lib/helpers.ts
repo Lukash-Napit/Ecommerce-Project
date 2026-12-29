@@ -25,3 +25,18 @@ export async function getSettings() {
     maintenanceMode: false,
   });
 }
+
+const STOCK = (n: number) => `/avatars/avatar-${n}.png`;
+
+function hash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+/** Keep a chosen stock avatar; replace empty/external (ui-avatars, dicebear, http…) with a deterministic stock one. */
+export function stockAvatar(url?: string | null, seed?: string): string {
+  if (url && url.startsWith("/avatars/")) return url;
+  const n = seed ? hash(seed) % 10 : Math.floor(Math.random() * 10);
+  return STOCK(n + 1);
+}

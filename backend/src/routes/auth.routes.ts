@@ -50,6 +50,10 @@ router.post(
 
     const passwordHash = await bcrypt.hash(password, 10);
 
+    // Assign a random stock avatar (1 to 10)
+    const randomAvatarNum = Math.floor(Math.random() * 10) + 1;
+    const avatarUrl = `/avatars/avatar-${randomAvatarNum}.png`;
+
     const user = await db.orm.public.User.create({
       name,
       email,
@@ -57,15 +61,18 @@ router.post(
       passwordHash,
       role,
       status: "Active",
+      avatarUrl, 
     });
 
     if (role === "CREATOR") {
       await db.orm.public.CreatorProfile.create({
         userId: user.id,
         displayName: name,
-        category: category || "Design",
+        username: username,
+        category: category || "General",
         bio: "New creator on CraftFund.",
         status: "Pending",
+        avatarUrl: avatarUrl,
       });
     }
 

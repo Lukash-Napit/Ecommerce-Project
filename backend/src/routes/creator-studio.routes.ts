@@ -25,10 +25,9 @@ const postSchema = z.object({
     title: z.string().min(2),
     excerpt: z.string().optional(),
     content: z.string().min(1),
-    // The create form sends null when no image was selected. Accept that as
-    // an empty media URL so the payload matches the nullable database column.
     mediaUrl: z.string().nullable().optional(),
-    access: z.enum(["Everyone", "Basic", "Pro", "Premium"]).default("Everyone"),
+    // ✅ FIX 1: free-text access → supports any tier name (dynamic)
+    access: z.string().min(1).default("Everyone"),
     status: z.enum(["Draft", "Published"]).default("Published"),
   }),
 });
@@ -248,7 +247,7 @@ router.patch(
         ...(title !== undefined ? { title } : {}),
         ...(excerpt !== undefined ? { excerpt } : {}),
         ...(content !== undefined ? { content } : {}),
-        ...(mediaUrl !== undefined ? { mediaUrl } : {}),
+        ...(mediaUrl !== undefined ? { mediaUrl: mediaUrl === "" ? null : mediaUrl } : {}),
         ...(access !== undefined ? { access } : {}),
         ...(status !== undefined ? { status } : {}),
       },
@@ -345,6 +344,7 @@ router.patch(
   })
 );
 
+// ✅ FIX 2: Delete actually removes the row (blocked only when subscribers exist)
 router.delete(
   "/tiers/:id",
   wrap(async (req, res) => {
@@ -358,10 +358,12 @@ router.delete(
       throw new HttpError(404, "Tier not found");
     }
 
-    await db.orm.public.MembershipTier.where({ id: String(req.params.id) }).updateFirst({
-      isActive: false,
-      updatedAt: new Date(),
-    });
+    const subs = await db.orm.public.Subscription.where({ tierId: tier.id }).all();
+    if (subs.length > 0) {
+      throw new HttpError(409, "This tier has subscribers — use Hide instead of Delete.");
+    }
+
+    await db.orm.public.MembershipTier.where({ id: tier.id }).deleteFirst();
     res.status(204).send();
   })
 );

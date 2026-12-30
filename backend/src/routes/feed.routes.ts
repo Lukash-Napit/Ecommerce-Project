@@ -1,87 +1,68 @@
 import { Router } from "express";
 import { db } from "../lib/prisma";
 import { requireAuth } from "../middlewares/auth";
-import { HttpError, wrap } from "../lib/http";
-import { stockAvatar } from "../lib/helpers";
+import { wrap } from "../lib/http";
+import { stockAvatar, tierRankByPrice } from "../lib/helpers";
 
 const router = Router();
 
-// GET /api/feed - Get personalized feed
-router.get(
-  "/",
-  requireAuth,
-  wrap(async (req, res) => {
-    const userId = (req as any).auth.userId;
+router.get("/", requireAuth, wrap(async (req, res) => {
+  const userId = (req as any).auth.userId;
+  const myProfile = await db.orm.public.CreatorProfile.where({ userId }).first();
+  const myCreatorId = myProfile?.id;
 
-    // Get user's subscriptions
-    const subscriptions = await db.orm.public.Subscription.where({
-      userId,
-      status: "Active",
-    }).all();
-    const tiers = await db.orm.public.MembershipTier.all();
-    const now = Date.now();
-    const subscribedTierIds = new Set(
-      subscriptions
-        .filter((s: any) =>
-          (!s.startsAt || new Date(s.startsAt).getTime() <= now) &&
-          (!s.expiresAt || new Date(s.expiresAt).getTime() > now)
-        )
-        .map((s: any) => s.tierId)
-    );
-    const tierById = new Map(tiers.map((tier: any) => [tier.id, tier]));
+  const subs = await db.orm.public.Subscription.where({ userId }).all();
+  const tiers = await db.orm.public.MembershipTier.all();
+  const now = Date.now();
+  const activeSubs = (subs as any[]).filter((s) =>
+    s.status === "Active" &&
+    (!s.startsAt || new Date(s.startsAt).getTime() <= now) &&
+    (!s.expiresAt || new Date(s.expiresAt).getTime() > now));
 
-    const accessRank: Record<string, number> = {
-      Everyone: 0,
-      Basic: 1,
-      Pro: 2,
-      Premium: 3,
-    };
-    const membershipRank = (name: string) => {
-      const normalized = name.toLowerCase();
-      if (normalized.includes("premium")) return 3;
-      if (normalized.includes("pro")) return 2;
-      if (normalized.includes("basic")) return 1;
-      return 0;
-    };
+  const tierById = new Map((tiers as any[]).map((t) => [t.id, t]));
 
-    // Get all published posts
-    const posts = await db.orm.public.Post.where({ status: "Published" }).all();
+  // per-creator price-rank map (only active tiers)
+  const rankMapByCreator = new Map<string, Map<string, number>>();
+  for (const t of tiers as any[]) {
+    if (!t.isActive) continue;
+    if (!rankMapByCreator.has(t.creatorId)) rankMapByCreator.set(t.creatorId, new Map());
+  }
+  for (const [cid] of rankMapByCreator) {
+    const list = (tiers as any[]).filter((t) => t.creatorId === cid && t.isActive);
+    rankMapByCreator.set(cid, tierRankByPrice(list));
+  }
 
-    const feedPosts = posts.filter((p: any) => {
-      const requiredRank = accessRank[p.access] ?? 0;
-      if (requiredRank === 0) return true;
-      return [...subscribedTierIds].some((tierId) => {
-        const tier: any = tierById.get(tierId);
-        return tier?.creatorId === p.creatorId && membershipRank(tier.name) >= requiredRank;
-      });
-    });
+  // user's highest rank per creator
+  const userRankByCreator = new Map<string, number>();
+  for (const s of activeSubs) {
+    const tier = tierById.get(s.tierId); if (!tier) continue;
+    const rank = rankMapByCreator.get(tier.creatorId)?.get(tier.name) ?? 0;
+    userRankByCreator.set(tier.creatorId, Math.max(userRankByCreator.get(tier.creatorId) ?? 0, rank));
+  }
 
-    // Sort by recency (simple recommendation)
-    feedPosts.sort((a: any, b: any) => 
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+  const posts = await db.orm.public.Post.where({ status: "Published" }).all();
+  const profiles = await db.orm.public.CreatorProfile.all();
+  const profileById = new Map((profiles as any[]).map((p) => [p.id, p]));
 
-    // Get creator info for each post
-    const creators = await db.orm.public.CreatorProfile.all();
-    const creatorMap = new Map(creators.map((c: any) => [c.id, c]));
-
-    const feed = feedPosts.map((p: any) => {
-      const creator = creatorMap.get(p.creatorId);
+  const feed = (posts as any[])
+    .filter((p) => {
+      if (myCreatorId && p.creatorId === myCreatorId) return true; // creator sees own posts
+      const required = p.access === "Everyone" ? 0 : (rankMapByCreator.get(p.creatorId)?.get(p.access) ?? Number.POSITIVE_INFINITY);
+      const userRank = userRankByCreator.get(p.creatorId) ?? 0;
+      return userRank >= required;
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .map((p) => {
+      const c: any = profileById.get(p.creatorId);
       return {
-        id: p.id,
-        title: p.title,
-        excerpt: p.excerpt,
-        content: p.content,
-        mediaUrl: p.mediaUrl,
-        access: p.access,
-        creatorName: creator?.displayName || "Unknown",
-        creatorAvatar: stockAvatar(creator?.avatarUrl, creator?.id),
-        createdAt: p.createdAt,
+        id: p.id, title: p.title, excerpt: p.excerpt ?? "", content: p.content,
+        mediaUrl: p.mediaUrl ?? null, access: p.access,
+        creatorName: c?.displayName ?? "Unknown", creatorUsername: c?.username ?? "",
+        creatorAvatar: stockAvatar(c?.avatarUrl, c?.id), createdAt: p.createdAt,
       };
     });
 
-    res.json({ posts: feed });
-  })
-);
+  res.json({ posts: feed });
+}));
 
 export default router;

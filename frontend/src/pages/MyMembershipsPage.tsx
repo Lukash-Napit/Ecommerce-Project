@@ -2,103 +2,53 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../lib/api";
 
-interface SubscriptionItem {
-  id: string;
-  status: string;
-  joinedAt: string;
+interface Membership {
+  id: string; status: string; joinedAt: string; expiresAt: string | null;
   tier: { id: string; name: string; price: number } | null;
   creator: { id: string; name: string; username: string; avatarUrl: string; category: string } | null;
 }
 
 export default function MyMembershipsPage() {
-  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [items, setItems] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
 
-  useEffect(() => {
-    apiFetch<SubscriptionItem[]>("/subscriptions/me")
-      .then(setSubscriptions)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const load = () => apiFetch<Membership[]>("/subscriptions/me").then(setItems).catch(() => setItems([])).finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
 
-  if (loading) return <p className="p-10 text-center text-sm text-slate-500">Loading memberships…</p>;
-  if (error) return <p className="p-10 text-center text-sm text-rose-600">{error}</p>;
+  const cancel = async (id: string) => {
+    if (!confirm("Cancel this membership? You keep access until the period ends.")) return;
+    setMsg("");
+    try { await apiFetch(`/subscriptions/${id}/cancel`, { method: "PATCH" }); load(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : "Failed to cancel"); }
+  };
 
-  const active = subscriptions.filter((s) => s.status === "Active");
-  const cancelled = subscriptions.filter((s) => s.status !== "Active");
+  const badge = (s: string) => s === "Active" ? "bg-green-100 text-green-700" : s === "Cancelled" ? "bg-slate-100 text-slate-500" : "bg-amber-100 text-amber-700";
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-950">My Memberships</h1>
-      <p className="mt-1 text-sm text-slate-500">Creators you support and your active tiers.</p>
-
-      {subscriptions.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-8 text-center">
-          <p className="text-sm text-slate-500">You have not joined any creator membership yet.</p>
-          <Link
-            to="/explore"
-            className="mt-4 inline-block rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white"
-          >
-            Explore Creators
-          </Link>
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      <h1 className="text-3xl font-bold text-slate-900">My Memberships</h1>
+      {msg && <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{msg}</div>}
+      {loading ? <p className="mt-8 text-slate-500">Loading…</p> : items.length === 0 ? (
+        <div className="mt-8 rounded-2xl bg-white p-12 text-center shadow-sm">
+          <p className="text-slate-500">No memberships yet.</p>
+          <Link to="/explore" className="mt-4 inline-block rounded-xl bg-purple-700 px-6 py-2 text-white hover:bg-purple-800">Explore creators</Link>
         </div>
       ) : (
-        <div className="mt-8 space-y-8">
-          {active.length > 0 && (
-            <section>
-              <h2 className="text-lg font-bold text-slate-900">Active ({active.length})</h2>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {active.map((sub) => (
-                  <div key={sub.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={sub.creator?.avatarUrl || "https://via.placeholder.com/48"}
-                        alt={sub.creator?.name || "Creator"}
-                        className="h-12 w-12 rounded-full object-cover"
-                      />
-                      <div>
-                        <Link
-                          to={`/creator/${sub.creator?.username}`}
-                          className="font-bold text-slate-900 hover:text-purple-600"
-                        >
-                          {sub.creator?.name}
-                        </Link>
-                        <p className="text-xs text-slate-500">
-                          @{sub.creator?.username} · {sub.creator?.category}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
-                      <div>
-                        <p className="font-semibold text-purple-700">{sub.tier?.name} Membership</p>
-                        <p className="text-xs text-slate-500">
-                          Joined {new Date(sub.joinedAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <p className="font-bold text-slate-900">NPR {sub.tier?.price}/mo</p>
-                    </div>
-                  </div>
-                ))}
+        <div className="mt-6 space-y-4">
+          {items.map((m) => (
+            <div key={m.id} className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm">
+              <img src={m.creator?.avatarUrl || "/avatars/avatar-1.png"} alt="" className="h-12 w-12 rounded-full object-cover" />
+              <div className="flex-1">
+                <p className="font-semibold text-slate-900">{m.creator?.name ?? "Unknown"} · {m.tier?.name ?? "Tier"}</p>
+                <p className="text-sm text-slate-500">{m.expiresAt ? `Until ${new Date(m.expiresAt).toLocaleDateString()}` : "No expiry"}</p>
               </div>
-            </section>
-          )}
-
-          {cancelled.length > 0 && (
-            <section>
-              <h2 className="text-lg font-bold text-slate-900">Inactive ({cancelled.length})</h2>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {cancelled.map((sub) => (
-                  <div key={sub.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                    <p className="font-semibold text-slate-800">
-                      {sub.creator?.name} — {sub.tier?.name}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">Status: {sub.status}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+              <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge(m.status)}`}>{m.status}</span>
+              {m.status === "Active" && (
+                <button onClick={() => cancel(m.id)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">Cancel</button>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

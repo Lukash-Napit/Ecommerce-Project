@@ -10,7 +10,7 @@ dotenv.config({ path: "backend/.env" });
 export const contract = contractFromJson<Contract>(contractJson);
 
 // Do NOT pass url here. We bind explicitly with connectDb().
-export const db = postgres({ contract });
+export const db = postgres({ contract, verifyContract: false }); 
 
 let connected = false;
 let connecting: Promise<void> | null = null;

@@ -50,13 +50,15 @@ app.use("/api/feed", feedRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/cart", cartRoutes);
 
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
-  const status = err?.status ?? 500;
-  res.status(status).json({
-    message: err?.message ?? "Internal server error",
-  });
+  if (res.headersSent) return;
+  const status = Number.isInteger(err?.status) ? err.status : 500;
+  res.status(status).json({ message: err?.message ?? "Internal server error" });
 });
+
+process.on("unhandledRejection", (r) => console.error("[unhandledRejection]", r));
+process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
 
 const PORT = Number(process.env.PORT ?? 5000);
 

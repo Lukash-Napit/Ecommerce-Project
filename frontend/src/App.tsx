@@ -84,115 +84,52 @@ function AppShell() {
       {showNavbar ? <Navbar /> : null}
 
       <Routes>
-        {/* Public */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/explore" element={<ExplorePage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<SignUp />} />
+  <Route path="/" element={<LandingPage />} />
+  <Route path="/explore" element={<ExplorePage />} />
+  <Route path="/login" element={<Login />} />
+  <Route path="/signup" element={<SignUp />} />
 
-        {/* Supporter protected */}
-        <Route
-          path="/supporter/dashboard"
-          element={
-            <ProtectedRoute role="SUPPORTER">
-              <SupporterDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/supporter/memberships"
-          element={
-            <ProtectedRoute role="SUPPORTER">
-              <MyMembershipsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/supporter/payment-history"
-          element={
-            <ProtectedRoute role="SUPPORTER">
-              <PaymentHistoryPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/payment/result"
-          element={
-            <ProtectedRoute role="SUPPORTER">
-              <PaymentResultPage />
-            </ProtectedRoute>
-          }
-        />
+  <Route path="/feed" element={<ProtectedRoute role="SUPPORTER"><FeedPage /></ProtectedRoute>} />
+  <Route path="/cart" element={<ProtectedRoute role="SUPPORTER"><CartPage /></ProtectedRoute>} />
+  <Route path="/supporter/dashboard" element={<ProtectedRoute role="SUPPORTER"><SupporterDashboard /></ProtectedRoute>} />
+  <Route path="/supporter/memberships" element={<ProtectedRoute role="SUPPORTER"><MyMembershipsPage /></ProtectedRoute>} />
+  <Route path="/supporter/payment-history" element={<ProtectedRoute role="SUPPORTER"><PaymentHistoryPage /></ProtectedRoute>} />
+  <Route path="/payment/result" element={<ProtectedRoute role="SUPPORTER"><PaymentResultPage /></ProtectedRoute>} />
 
-        {/* Creator Studio (Member 2) */}
-        <Route
-          path="/creator"
-          element={
-            <ProtectedRoute role="CREATOR">
-              <CreatorLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<CreatorDashboard />} />
-          <Route path="posts" element={<CreatorPosts />} />
-          <Route path="posts/new" element={<CreatePost />} />
-          <Route path="create-post" element={<CreatePost />} />
-          <Route path="posts/edit/:postId" element={<EditPost />} />
-          <Route path="edit-post/:postId" element={<EditPost />} />
-          <Route path="memberships" element={<CreatorMemberships />} />
-          <Route path="subscribers" element={<CreatorSubscribers />} />
-          <Route path="earnings" element={<CreatorEarnings />} />
-          <Route path="analytics" element={<CreatorAnalytics />} />
-          <Route path="settings" element={<CreatorSettings />} />
-        </Route>
+  <Route path="/creator" element={<ProtectedRoute role="CREATOR"><CreatorLayout /></ProtectedRoute>}>
+    <Route index element={<Navigate to="dashboard" replace />} />
+    <Route path="dashboard" element={<CreatorDashboard />} />
+    <Route path="posts" element={<CreatorPosts />} />
+    <Route path="posts/new" element={<CreatePost />} />
+    <Route path="create-post" element={<CreatePost />} />
+    <Route path="posts/edit/:postId" element={<EditPost />} />
+    <Route path="edit-post/:postId" element={<EditPost />} />
+    <Route path="memberships" element={<CreatorMemberships />} />
+    <Route path="subscribers" element={<CreatorSubscribers />} />
+    <Route path="earnings" element={<CreatorEarnings />} />
+    <Route path="analytics" element={<CreatorAnalytics />} />
+    <Route path="settings" element={<CreatorSettings />} />
+  </Route>
 
-        {/* Public creator profile + membership checkout */}
-        <Route path="/creator/:username" element={<CreatorProfilePage />} />
-        <Route path="/creator/:username/membership" element={<MembershipPage />} />
+  <Route path="/creator/:username" element={<CreatorProfilePage />} />
+  <Route path="/creator/:username/membership" element={<MembershipPage />} />
 
-        {/* Admin (Member 3) */}
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route
-          path="/admin"
-          element={
-            <AdminProtectedRoute>
-              <AdminLayout />
-            </AdminProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="overview" replace />} />
-          <Route path="overview" element={<AdminOverview />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="creators" element={<AdminCreators />} />
-          <Route path="posts" element={<AdminPosts />} />
-          <Route path="categories" element={<AdminCategories />} />
-          <Route path="transactions" element={<AdminTransactions />} />
-          <Route path="reports" element={<AdminReports />} />
-          <Route path="notifications" element={<AdminNotifications />} />
-          <Route path="settings" element={<AdminSettings />} />
-        </Route>
+  <Route path="/admin/login" element={<AdminLogin />} />
+  <Route path="/admin" element={<AdminProtectedRoute><AdminLayout /></AdminProtectedRoute>}>
+    <Route index element={<Navigate to="overview" replace />} />
+    <Route path="overview" element={<AdminOverview />} />
+    <Route path="users" element={<AdminUsers />} />
+    <Route path="creators" element={<AdminCreators />} />
+    <Route path="posts" element={<AdminPosts />} />
+    <Route path="categories" element={<AdminCategories />} />
+    <Route path="transactions" element={<AdminTransactions />} />
+    <Route path="reports" element={<AdminReports />} />
+    <Route path="notifications" element={<AdminNotifications />} />
+    <Route path="settings" element={<AdminSettings />} />
+  </Route>
 
-        <Route path="*" element={<NotFound />} />
-
-        <Route path="/" element={<LandingPage />} />
-<Route
-  path="/feed"
-  element={
-    <ProtectedRoute role="SUPPORTER">
-      <FeedPage />
-    </ProtectedRoute>
-  }
-/>
-<Route
-  path="/cart"
-  element={
-    <ProtectedRoute role="SUPPORTER">
-      <CartPage />
-    </ProtectedRoute>
-  }
-/>
-      </Routes>
+  <Route path="*" element={<NotFound />} />
+</Routes>
     </div>
   );
 }

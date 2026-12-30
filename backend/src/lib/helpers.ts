@@ -40,3 +40,11 @@ export function stockAvatar(url?: string | null, seed?: string): string {
   const n = seed ? hash(seed) % 10 : Math.floor(Math.random() * 10);
   return STOCK(n + 1);
 }
+
+/** Rank tiers by price ascending → name→rank. Everyone = 0 (handled separately). */
+export function tierRankByPrice(tiers: { name: string; price: unknown }[]): Map<string, number> {
+  const sorted = [...tiers].sort((a, b) => Number(a.price) - Number(b.price));
+  const m = new Map<string, number>();
+  sorted.forEach((t, i) => m.set(t.name, i + 1));
+  return m;
+}

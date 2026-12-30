@@ -1,6 +1,32 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { API_BASE } from "../lib/api";
+
+// Compress image to max 1280px width, JPEG 0.82 quality (~1MB)
+async function compressImage(file: File): Promise<Blob> {
+  const img = document.createElement("img");
+  img.src = URL.createObjectURL(file);
+  await new Promise((resolve) => {
+    img.onload = resolve;
+    img.onerror = resolve;
+  });
+
+  const maxDim = 1280;
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+  const width = Math.round(img.width * scale);
+  const height = Math.round(img.height * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return await new Promise<Blob>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob!), "image/jpeg", 0.82);
+  });
+}
 
 export default function CreatePost() {
   const { token } = useAuth();
@@ -11,28 +37,33 @@ export default function CreatePost() {
   const [access, setAccess] = useState("Everyone");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState("");
+  const [mediaUrlManual, setMediaUrlManual] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate size (2MB)
-    if (file.size > 2 * 1024 * 1024) {
-      setError("File size must be less than 2MB");
-      return;
-    }
-
-    // Validate type
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("Only JPEG, PNG, and WebP images are allowed");
       return;
     }
 
-    setMediaFile(file);
-    setMediaPreview(URL.createObjectURL(file));
-    setError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("File too large (max 5MB before compression)");
+      return;
+    }
+
+    try {
+      const compressed = await compressImage(file);
+      const compressedFile = new File([compressed], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+      setMediaFile(compressedFile);
+      setMediaPreview(URL.createObjectURL(compressed));
+      setError("");
+    } catch {
+      setError("Failed to compress image");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -41,22 +72,22 @@ export default function CreatePost() {
     setError("");
 
     try {
-      let mediaUrl = "";
+      let mediaUrl = mediaUrlManual.trim() || null;
 
       // Upload image if selected
       if (mediaFile) {
         const formData = new FormData();
         formData.append("file", mediaFile);
 
-        const uploadRes = await fetch("http://localhost:5000/api/upload/image", {
+        const uploadRes = await fetch(`${API_BASE}/upload/image`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
           body: formData,
         });
 
         if (!uploadRes.ok) {
-          const data = await uploadRes.json();
-          throw new Error(data.message || "Upload failed");
+          const data = await uploadRes.json().catch(() => ({}));
+          throw new Error((data as any).message || "Upload failed");
         }
 
         const uploadData = await uploadRes.json();
@@ -64,7 +95,7 @@ export default function CreatePost() {
       }
 
       // Create post
-      const res = await fetch("http://localhost:5000/api/creator/posts", {
+      const res = await fetch(`${API_BASE}/creator/posts`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -75,14 +106,14 @@ export default function CreatePost() {
           excerpt,
           content,
           access,
-          mediaUrl: mediaUrl || null,
+          mediaUrl,
           status: "Published",
         }),
       });
 
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || "Failed to create post");
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as any).message || "Failed to create post");
       }
 
       navigate("/creator/posts");
@@ -136,7 +167,7 @@ export default function CreatePost() {
           </div>
 
           <div>
-            <label className="mb-2 block font-medium text-slate-700">Media (optional, max 2MB)</label>
+            <label className="mb-2 block font-medium text-slate-700">Image (auto-compressed, max 2MB)</label>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -146,6 +177,17 @@ export default function CreatePost() {
             {mediaPreview && (
               <img src={mediaPreview} alt="Preview" className="mt-4 max-h-64 rounded-xl" />
             )}
+          </div>
+
+          <div>
+            <label className="mb-2 block font-medium text-slate-700">…or paste an image URL</label>
+            <input
+              type="url"
+              value={mediaUrlManual}
+              onChange={(e) => setMediaUrlManual(e.target.value)}
+              placeholder="https://example.com/image.jpg"
+              className="w-full rounded-xl border border-slate-300 px-4 py-3"
+            />
           </div>
 
           <div>

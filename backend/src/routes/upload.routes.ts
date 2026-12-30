@@ -1,21 +1,26 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
+import multer from "multer";
 import { requireAuth, requireCreator } from "../middlewares/auth";
 import { HttpError, wrap } from "../lib/http";
-import multer from "multer";
 
 const router = Router();
 const upload = multer({ 
   storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024 }, // 2MB limit
+  limits: { fileSize: 2 * 1024 * 1024 },
 });
 
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+const BUCKET = process.env.SUPABASE_BUCKET || "post-images";
 
-// POST /api/upload/image
+function getSupabaseClient() {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) {
+    throw new HttpError(500, "Supabase storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in backend/.env");
+  }
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
 router.post(
   "/image",
   requireAuth,
@@ -26,34 +31,38 @@ router.post(
       throw new HttpError(400, "No file uploaded");
     }
 
-    // Validate file type
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
     if (!allowedTypes.includes(req.file.mimetype)) {
       throw new HttpError(400, "Only JPEG, PNG, and WebP images are allowed");
     }
 
-    // Generate unique filename
+    const supabase = getSupabaseClient();
     const userId = (req as any).auth.userId;
-    const filename = `${userId}/${Date.now()}-${req.file.originalname.replace(/\s+/g, "-")}`;
+    const safeName = (req.file.originalname || "image").replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${userId}/${Date.now()}-${safeName}`;
 
-    // Upload to Supabase Storage
-    const { data, error } = await supabase.storage
-      .from("post-images")
-      .upload(filename, req.file.buffer, {
+    // Auto-create bucket if it doesn't exist (idempotent)
+    const { data: buckets } = await supabase.storage.listBuckets();
+    if (!buckets?.some((b: any) => b.name === BUCKET)) {
+      await supabase.storage.createBucket(BUCKET, { 
+        public: true, 
+        fileSizeLimit: 2 * 1024 * 1024 
+      });
+    }
+
+    const { error } = await supabase.storage
+      .from(BUCKET)
+      .upload(path, req.file.buffer, {
         contentType: req.file.mimetype,
-        upsert: false,
+        upsert: true, // Allow overwriting (prevents duplicate filename errors)
       });
 
     if (error) {
       throw new HttpError(500, `Upload failed: ${error.message}`);
     }
 
-    // Get public URL
-    const { data: { publicUrl } } = supabase.storage
-      .from("post-images")
-      .getPublicUrl(filename);
-
-    res.json({ url: publicUrl });
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+    res.json({ url: data.publicUrl });
   })
 );
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { API_BASE } from "../lib/api";
 
 interface FeedPost {
   id: string;
@@ -21,7 +22,7 @@ export default function FeedPage() {
   useEffect(() => {
     async function loadFeed() {
       try {
-        const res = await fetch("http://localhost:5000/api/feed", {
+        const res = await fetch(`${API_BASE}/feed`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -60,7 +61,7 @@ export default function FeedPage() {
               <article key={post.id} className="rounded-2xl bg-white p-6 shadow-sm">
                 <div className="mb-4 flex items-center gap-3">
                   <img
-                    src={post.creatorAvatar || "/avatars/default.png"}
+                    src={post.creatorAvatar || "/avatars/avatar-1.png"}
                     alt={post.creatorName}
                     className="h-10 w-10 rounded-full object-cover"
                   />

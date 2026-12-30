@@ -2,11 +2,10 @@
   "name": "craftfund-backend",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
-    "start": "node dist/server.js",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --outfile=dist/server.mjs --packages=bundle",
+    "start": "node dist/server.mjs",
     "prisma:emit": "prisma contract emit",
     "prisma:migrate": "prisma migration plan --name init && prisma db migrate",
     "prisma:seed": "tsx prisma/seed.ts"
@@ -39,6 +38,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^22.18.0",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.0",
     "prisma": "^8.0.1",
     "tsx": "^4.19.0",
     "typescript": "^5.9.0"

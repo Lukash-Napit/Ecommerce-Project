@@ -20,6 +20,9 @@ import feedRoutes from "./routes/feed.routes";
 import uploadRoutes from "./routes/upload.routes";
 import cartRoutes from "./routes/cart.routes";
 
+import { generalLimiter } from "./middlewares/rateLimit";
+
+
 
 dotenv.config();
 dotenv.config({ path: "backend/.env" });
@@ -49,6 +52,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/feed", feedRoutes);
 app.use("/api/upload", uploadRoutes);
 app.use("/api/cart", cartRoutes);
+
+app.use(generalLimiter); // Apply to all routes
 
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   console.error(err);

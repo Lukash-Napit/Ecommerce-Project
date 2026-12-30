@@ -6,6 +6,7 @@ import { db } from "../lib/prisma";
 import { validate } from "../middlewares/validate";
 import { requireAuth } from "../middlewares/auth";
 import { HttpError, wrap } from "../lib/http";
+import { authLimiter } from "../middlewares/rateLimit";
 
 const router = Router();
 
@@ -36,7 +37,7 @@ function tokenFor(user: { id: string; role: string }) {
 }
 
 router.post(
-  "/register",
+  "/register", authLimiter,
   validate(registerSchema),
   wrap(async (req, res) => {
     const { name, email, username, password, role, category } = req.body;
@@ -91,7 +92,7 @@ router.post(
 );
 
 router.post(
-  "/login",
+  "/login", authLimiter,
   validate(loginSchema),
   wrap(async (req, res) => {
     const { email, password } = req.body;

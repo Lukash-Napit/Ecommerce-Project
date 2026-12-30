@@ -7,6 +7,7 @@ import { z } from "zod";
 import { validate } from "../middlewares/validate";
 import { initializeMembershipPayment, verifyMembershipPayment } from "../services/payment.service";
 import { stockAvatar } from "../lib/helpers";
+import { paymentLimiter } from "../middlewares/rateLimit";
 
 const router = Router();
 
@@ -84,7 +85,7 @@ const listMyPayments = wrap(async (req, res) => {
     }));
 });
 
-paymentRouter.post("/initialize", requireAuth, requireSupporter,
+paymentRouter.post("/initialize",paymentLimiter, requireAuth, requireSupporter,
   validate(z.object({ body: z.object({
     tierId: z.string().min(1).optional(),
     tierIds: z.array(z.string().min(1)).min(1).optional(),

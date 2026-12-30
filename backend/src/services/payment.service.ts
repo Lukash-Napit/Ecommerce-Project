@@ -294,9 +294,9 @@ export async function verifyMembershipPayment(userId: string, pidx: string) {
 
         const startsAt = new Date();
         const created = await tx.orm.public.Subscription.create({
-          userId: current.userId, tierId: current.tierId, status: "Active",
-          startsAt, expiresAt: addOneMonth(startsAt), paymentId: current.id,
-        });
+  userId: current.userId, tierId: current.tierId as string, status: "Active",
+  startsAt, expiresAt: addOneMonth(startsAt), paymentId: current.id,
+});
         await tx.orm.public.Payment.upsert({
           conflictOn: ["id"], create: current,
           update: { status: "Successful", transactionId: lookup.transaction_id ?? null,

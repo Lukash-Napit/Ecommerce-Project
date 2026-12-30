@@ -33,7 +33,7 @@ const app = express();
 app.use(cors({  //Vercel CORS configuration
   origin: [
     "http://localhost:5173",
-    "https://craftfund.vercel.app"  // your actual Vercel URL
+    "https://craftfund-ep.vercel.app"  // your actual Vercel URL
   ],
   credentials: true
 }));

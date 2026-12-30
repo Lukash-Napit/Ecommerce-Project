@@ -30,7 +30,7 @@ ALTER TABLE "Subscription"
   ADD COLUMN "expiresAt" TIMESTAMP(3),
   ADD COLUMN "paymentId" TEXT;
 
-CREATE UNIQUE INDEX "Payment_pidx_key" ON "Payment"("pidx");
+CREATE INDEX "Payment_pidx_idx" ON "Payment"("pidx");
 CREATE UNIQUE INDEX "Payment_purchaseOrderId_key" ON "Payment"("purchaseOrderId");
 CREATE INDEX "Payment_userId_createdAt_idx" ON "Payment"("userId", "createdAt");
 CREATE INDEX "Payment_creatorId_createdAt_idx" ON "Payment"("creatorId", "createdAt");

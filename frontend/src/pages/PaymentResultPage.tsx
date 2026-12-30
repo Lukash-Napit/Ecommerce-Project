@@ -73,18 +73,18 @@ export default function PaymentResultPage() {
                 : "Payment not completed";
 
   const message = loading
-    ? "We are confirming the transaction directly with Khalti. Keep this page open."
+    ? "We are confirming your transaction. Keep this page open."
     : result?.successful
       ? result.subscriptionCount === 1
         ? "Your membership is active for one month. It will not renew automatically."
         : "Your memberships are active for one month. They will not renew automatically."
       : result?.status === "Pending"
-        ? "Khalti has not confirmed this payment yet. No membership access has been granted."
+        ? "Your payment has not been confirmed yet. No membership access has been granted."
         : result?.status === "Cancelled"
           ? "No membership access was granted. You can return to the creator and try again."
           : result?.status === "Expired"
             ? "This Khalti payment link expired before the payment completed."
-            : error || "Khalti did not confirm a completed payment. No membership access was granted.";
+            : error || "The payment was not confirmed. No membership access was granted.";
 
   return (
     <main className="mx-auto flex min-h-[70vh] max-w-xl items-center justify-center px-4 py-12">

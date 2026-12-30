@@ -15,7 +15,7 @@ Copy `.env.example` to `.env` and fill in the existing database and JWT values a
 | `DATABASE_URL` | PostgreSQL connection string already used by the app |
 | `JWT_SECRET` | Existing JWT signing secret |
 
-The payment service checks the Khalti secret and validates the configured URLs when a payment request is made. It never returns or logs the secret.
+For local development, `KHALTI_AUTO_SUCCESS=true` (the default outside production) completes checkout immediately and activates memberships without contacting Khalti. Set it to `false` to use Khalti sandbox. Auto-success is always disabled when `NODE_ENV=production`, where a valid Khalti key and provider verification are required. The payment service never returns or logs the secret.
 
 ## Database migration
 

@@ -113,7 +113,9 @@ function paymentStatusForProvider(status: string | undefined) {
 }
 
 export async function initializeMembershipPayment(userId: string, requestedTierIds: string | string[]) {
-  const { frontendUrl } = khaltiConfig();
+  const autoSuccess = process.env.NODE_ENV !== "production" && process.env.KHALTI_AUTO_SUCCESS !== "false";
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").trim().replace(/\/+$/, "");
+  if (!autoSuccess) khaltiConfig();
   const tierIds = [...new Set(Array.isArray(requestedTierIds) ? requestedTierIds : [requestedTierIds])];
   if (tierIds.length === 0) throw new HttpError(400, "Add at least one membership tier to your cart");
   const tiers = await Promise.all(tierIds.map((tierId) => db.orm.public.MembershipTier.where({ id: tierId }).first()));
@@ -169,6 +171,26 @@ export async function initializeMembershipPayment(userId: string, requestedTierI
     return createdPayments;
   });
 
+  if (autoSuccess) {
+    const pidx = `dev-${randomUUID()}`;
+    const completedAt = new Date();
+    await db.transaction(async (tx) => {
+      for (const payment of payments) {
+        const startsAt = completedAt;
+        await tx.orm.public.Subscription.create({
+          userId, tierId: payment.tierId, status: "Active",
+          startsAt, expiresAt: addOneMonth(startsAt), paymentId: payment.id,
+        });
+        await tx.orm.public.Payment.where({ id: payment.id }).updateFirst({
+          pidx: payment.id === payments[0].id ? pidx : null,
+          status: "Successful", transactionId: pidx, completedAt, updatedAt: completedAt,
+        });
+      }
+    });
+    return { paymentUrl: `${frontendUrl}/payment/result?pidx=${encodeURIComponent(pidx)}`, pidx,
+      paymentIds: payments.map((payment: any) => payment.id) };
+  }
+
   try {
     const supporter = await db.orm.public.User.where({ id: userId }).first();
     const response = await khaltiPost<KhaltiInitiation>("/epayment/initiate/", {
@@ -195,9 +217,7 @@ export async function initializeMembershipPayment(userId: string, requestedTierI
     }
 
     await db.transaction(async (tx) => {
-      for (const payment of payments) {
-        await tx.orm.public.Payment.where({ id: payment.id }).updateFirst({ pidx: response.pidx, updatedAt: new Date() });
-      }
+      await tx.orm.public.Payment.where({ id: payments[0].id }).updateFirst({ pidx: response.pidx, updatedAt: new Date() });
     });
 
     return { paymentUrl: paymentUrl.toString(), pidx: response.pidx, paymentIds: payments.map((payment: any) => payment.id) };
@@ -210,13 +230,18 @@ export async function initializeMembershipPayment(userId: string, requestedTierI
 }
 
 export async function verifyMembershipPayment(userId: string, pidx: string) {
-  const payments = await db.orm.public.Payment.where({ pidx }).all();
-  if (payments.length === 0 || payments.some((payment: any) => payment.provider !== "KHALTI")) {
+  const matchedPayments = await db.orm.public.Payment.where({ pidx }).all();
+  if (matchedPayments.length === 0 || matchedPayments.some((payment: any) => payment.provider !== "KHALTI")) {
     throw new HttpError(404, "Payment not found");
   }
-  if (payments.some((payment: any) => payment.userId !== userId)) {
+  if (matchedPayments.some((payment: any) => payment.userId !== userId)) {
     throw new HttpError(403, "This payment does not belong to you");
   }
+  const orderPrefix = String(matchedPayments[0].purchaseOrderId || "").replace(/-\d+$/, "");
+  const payments = orderPrefix
+    ? (await db.orm.public.Payment.all()).filter((payment: any) =>
+      payment.provider === "KHALTI" && payment.purchaseOrderId?.startsWith(`${orderPrefix}-`))
+    : matchedPayments;
 
   if (payments.every((payment: any) => payment.status === "Successful")) {
     const subscriptions = await Promise.all(payments.map((payment: any) =>

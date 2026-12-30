@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --outfile=dist/server.mjs --packages=bundle",
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node18 --format=cjs --outfile=dist/server.js --packages=external",
     "start": "node dist/server.mjs",
     "prisma:emit": "prisma contract emit",
     "prisma:migrate": "prisma migration plan --name init && prisma db migrate",

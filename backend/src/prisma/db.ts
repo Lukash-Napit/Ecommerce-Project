@@ -5,12 +5,12 @@ import type { Contract } from "./contract.d.ts";
 import contractJson from "./contract.json";
 
 dotenv.config();
-dotenv.config({ path: "backend/.env" });
 
 export const contract = contractFromJson<Contract>(contractJson);
 
 // Do NOT pass url here. We bind explicitly with connectDb().
-export const db = postgres({ contract, verifyContract: false }); 
+// (verifyContract removed — not a valid Prisma 8 option; it caused the TS error.)
+export const db = postgres({ contract });
 
 let connected = false;
 let connecting: Promise<void> | null = null;
@@ -22,7 +22,7 @@ export async function connectDb(): Promise<void> {
     const url = process.env["DATABASE_URL"];
     if (!url) {
       throw new Error(
-        "DATABASE_URL is missing. Create backend/.env and add your Supabase connection string."
+        "DATABASE_URL is missing. Set it in Vercel environment variables."
       );
     }
 

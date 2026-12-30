@@ -22,26 +22,43 @@ import cartRoutes from "./routes/cart.routes";
 
 import { generalLimiter } from "./middlewares/rateLimit";
 
-
-
 dotenv.config();
-// Vercel dotenv.config({ path: "backend/.env" });
 
 const app = express();
 
-// Vercel app.use(cors());
-app.use(cors({  //Vercel CORS configuration
-  origin: [
-    "http://localhost:5173",
-    "https://craftfund-ep.vercel.app"  // your actual Vercel URL
-  ],
-  credentials: true
+// ✅ CORS: allow localhost + configured frontend + any Vercel preview domain
+const allowed = [
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean) as string[];
+
+app.use(cors({
+  origin(origin, cb) {
+    if (!origin || allowed.includes(origin) || origin.endsWith(".vercel.app")) {
+      return cb(null, true);
+    }
+    cb(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
 }));
 
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
+});
+
+// ✅ Lazy-connect the DB once, before any route that needs it.
+// (Vercel serverless has no startup hook, so we open the connection on first request.)
+let dbReady: Promise<void> | null = null;
+app.use(async (_req, res, next) => {
+  try {
+    if (!dbReady) dbReady = connectDb();
+    await dbReady;
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use("/api/auth", authRoutes);
@@ -70,23 +87,5 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   res.status(status).json({ message: err?.message ?? "Internal server error" });
 });
 
-//v process.on("unhandledRejection", (r) => console.error("[unhandledRejection]", r));
-//v process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
-
-//v const PORT = Number(process.env.PORT ?? 5000);
-
-//v async function start() {
-//v try {
-//v   await connectDb();
-//v  app.listen(PORT, () => {
-//v     console.log(`CraftFund backend running on http://localhost:${PORT}`);
-//v   });
-//v } catch (err) {
-//v   console.error("Failed to connect to Supabase/Postgres:", err);
-//v   process.exit(1);
-//v }
-//v}
-
-//v  void start();
-
+// Vercel serverless entry point (no app.listen)
 export default app;

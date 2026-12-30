@@ -66,8 +66,6 @@ async function khaltiPost<T>(path: string, payload: Record<string, unknown>): Pr
   }
 
   if (!response.ok) {
-    // Khalti documents Expired and User canceled lookup results as HTTP 400
-    // responses with a normal status payload. Other provider bodies stay private.
     if (path === "/epayment/lookup/" && response.status === 400) {
       try {
         const body = (await response.json()) as KhaltiLookup;
@@ -178,7 +176,7 @@ export async function initializeMembershipPayment(userId: string, requestedTierI
       for (const payment of payments) {
         const startsAt = completedAt;
         await tx.orm.public.Subscription.create({
-          userId, tierId: payment.tierId, status: "Active",
+          userId, tierId: payment.tierId!, status: "Active",
           startsAt, expiresAt: addOneMonth(startsAt), paymentId: payment.id,
         });
         await tx.orm.public.Payment.where({ id: payment.id }).updateFirst({
@@ -296,7 +294,7 @@ export async function verifyMembershipPayment(userId: string, pidx: string) {
 
         const startsAt = new Date();
         const created = await tx.orm.public.Subscription.create({
-          userId: current.userId, tierId: currentTier.id, status: "Active",
+          userId: current.userId, tierId: current.tierId, status: "Active",
           startsAt, expiresAt: addOneMonth(startsAt), paymentId: current.id,
         });
         await tx.orm.public.Payment.upsert({
@@ -310,7 +308,6 @@ export async function verifyMembershipPayment(userId: string, pidx: string) {
     });
     return { status: "Successful", successful: true, subscriptions, subscriptionCount: subscriptions.length };
   } catch (error) {
-    // Unique subscription payment IDs make concurrent verification idempotent.
     const refreshedPayments = await db.orm.public.Payment.where({ pidx }).all();
     if (refreshedPayments.length && refreshedPayments.every((payment: any) => payment.status === "Successful")) {
       const subscriptions = await Promise.all(refreshedPayments.map((payment: any) =>

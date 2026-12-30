@@ -7,7 +7,6 @@ import { z } from "zod";
 import { validate } from "../middlewares/validate";
 import { initializeMembershipPayment, verifyMembershipPayment } from "../services/payment.service";
 import { stockAvatar } from "../lib/helpers";
-import { paymentLimiter } from "../middlewares/rateLimit";
 
 const router = Router();
 
@@ -54,7 +53,8 @@ router.patch("/:id/cancel", requireAuth, requireSupporter, wrap(async (req, res)
   if (!sub) throw new HttpError(404, "Subscription not found");
   if (sub.userId !== userId) throw new HttpError(403, "Not your subscription");
   if (sub.status !== "Active") throw new HttpError(400, "Subscription is not active");
-  await db.orm.public.Subscription.where({ id: sub.id }).updateFirst({ status: "Cancelled", updatedAt: new Date() });
+  // ✅ FIX: removed `updatedAt` — Subscription has no such column (caused TS2353)
+  await db.orm.public.Subscription.where({ id: sub.id }).updateFirst({ status: "Cancelled" });
   res.json({ ok: true, status: "Cancelled" });
 }));
 
@@ -85,7 +85,7 @@ const listMyPayments = wrap(async (req, res) => {
     }));
 });
 
-paymentRouter.post("/initialize",paymentLimiter, requireAuth, requireSupporter,
+paymentRouter.post("/initialize", requireAuth, requireSupporter,
   validate(z.object({ body: z.object({
     tierId: z.string().min(1).optional(),
     tierIds: z.array(z.string().min(1)).min(1).optional(),

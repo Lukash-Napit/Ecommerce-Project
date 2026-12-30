@@ -25,11 +25,19 @@ import { generalLimiter } from "./middlewares/rateLimit";
 
 
 dotenv.config();
-dotenv.config({ path: "backend/.env" });
+// Vercel dotenv.config({ path: "backend/.env" });
 
 const app = express();
 
-app.use(cors());
+// Vercel app.use(cors());
+app.use(cors({  //Vercel CORS configuration
+  origin: [
+    "http://localhost:5173",
+    "https://craftfund.vercel.app"  // your actual Vercel URL
+  ],
+  credentials: true
+}));
+
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => {
